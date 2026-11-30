@@ -1,0 +1,310 @@
+# Analyseideer – mødre som har født i Akershus
+
+Forslag til videre analyser basert på [skript/fodsler_akershus.txt](skript/fodsler_akershus.txt)
+(fødsler 2021–2025 der mor var bosatt i Akershus, med mors kjennetegn ved fødselen).
+
+Første versjon 2026-11-03. Oppdater status når en analyse starter eller er ferdig.
+
+Metoder som finnes i microdata.no: `logit`, `mlogit`, `regress`, `regress-panel` (faste effekter),
+`regress-panel-diff` (diff-in-diff), Kaplan-Meier og Cox (overlevelsesanalyse), `oaxaca`, `coefplot`.
+Se `metadata/manual/brukermanual/Avansert analyse/` i microdata-no-skillen.
+
+## Oversikt
+
+| # | Analyse | Ekstra arbeid | Prioritet | Status |
+|---|---|---|---|---|
+| 1 | Flytting etter fødsel | Lite | Høy | Ikke startet |
+| 2 | «Barnestraffen» – arbeid og inntekt etter fødsel | Middels | Høy | Ikke startet |
+| 3 | Innvandrerkvinner: fødsel, intro og arbeid | Middels | Middels | Ikke startet |
+| 4 | Lavinntekt rundt fødselen | Lite | Høy | Ikke startet |
+| 5 | Tid til neste barn | Middels | Middels | Ikke startet |
+| 6 | Fruktbarhet per kommune | Lite | Middels | Ikke startet |
+
+Forslag til rekkefølge: start med **1** og **4**, som gir mye for lite ekstra arbeid. Ta deretter **2**,
+som er mest interessant, men også mest arbeid.
+
+---
+
+## 1. Flytter småbarnsfamiliene etter fødselen?
+
+**Problemstilling:** Flytter familiene fra de sentrale kommunene (Bærum, Asker, Lillestrøm) til mindre
+sentrale kommuner, eller ut av fylket, de første årene etter fødselen? Hvem flytter inn fra Oslo like før
+en fødsel?
+
+- **Metode:** Sammenlign mors bosted før og etter fødselen, og lag flyttestrømmer mellom kommunene.
+  Bruk `logit` for sannsynligheten for å flytte, forklart med paritet, inntekt, eie/leie og landbakgrunn.
+- **Relevans:** Regional planlegging, boligpolitikk og dimensjonering av barnehager og skoler.
+- **Tilrettelegging:** Bostedsvariablene finnes allerede. Legg til bosted 1–3 år etter fødselen.
+  Fødsler i 2021–2023 kan følges i 2–3 år, fordi `BEFOLKNING_KOMMNR_FORMELL` går til 1.1.2026.
+  Ta med `BOFORHOLD_EIE_LEIE`.
+
+## 2. Arbeidstilknytning etter fødsel – «barnestraffen»
+
+**Problemstilling:** Hvor mye faller mødrenes inntekt og sysselsetting etter en fødsel, og henter de seg inn
+igjen? Er det forskjell mellom innvandrere og norskfødte, og etter utdanning? Hvordan er det for fedrene?
+
+- **Metode:** Hendelsesstudie med paneldata (`import-panel`). Følg yrkesinntekten og sysselsettingen fra
+  3 år før til 3 år etter fødselen, og bruk `regress-panel` med faste effekter. Hent fedrene via `fnr_far`.
+- **Relevans:** Likestillings- og integreringspolitikk.
+- **Tilrettelegging:** Inntektsdataene (`INNTEKT_WYRKINNT`) og `ARBSTATUS_PERS_STATUS8` går til 2024.
+  For å få oppfølging etter fødselen bør analysen bruke fødsler fra 2017–2021, ikke 2021–2025.
+
+## 3. Innvandrerkvinner: fødsel, introduksjonsprogram og veien til arbeid
+
+**Problemstilling:** Hva betyr en fødsel kort tid etter bosetting for veien til arbeid? Er det forskjell på
+kvinner som føder under introduksjonsprogrammet og kvinner som føder etter det?
+
+- **Metode:** Bruk `logit` for om kvinnen er sysselsatt 2–3 år etter fødselen, forklart med intro-status,
+  botid, innvandringsgrunn, utdanning og samlivsstatus. Bruk eventuelt overlevelsesanalyse for tiden fra
+  bosetting til første jobb.
+- **Relevans:** Fylkeskommunens ansvar for voksenopplæring, karriereveiledning og integrering.
+- **Tilrettelegging:** Legg til arbeidsstatus etter fødselen. Intro-status (`introgr`), botid og
+  innvandringsgrunn finnes allerede.
+
+## 4. Hvem havner i lavinntekt ved fødsel?
+
+**Problemstilling:** Hva kjennetegner barnefamilier med lavinntekt rundt fødselen? Hvor mye forklarer
+henholdsvis samlivsform, arbeidstilknytning og landbakgrunn?
+
+- **Metode:** Bruk `logit` for lavinntekt (EU-60) med alle forklaringsvariablene samtidig, og vis resultatene
+  med `coefplot`. Bruk `oaxaca` for å dele opp inntektsforskjellen mellom innvandrere og øvrige i
+  forskjeller i utdanning, arbeid og andre forhold.
+- **Tilrettelegging:** Lite. Alt finnes i datasettet (`lavinnt`, `ies`, `samliv`, `arbstatus`, `landbak`,
+  `utdniv`).
+
+## 5. Tid til neste barn
+
+**Problemstilling:** Hvor lang tid går det fra første til andre barn, og hvem får et barn til? Varierer det
+med utdanning, inntekt, bolig og kommune?
+
+- **Metode:** Kaplan-Meier og Cox-regresjon for tiden fra første fødsel til neste.
+- **Tilrettelegging:** Ta med førstefødsler (`BEFOLKNING_PARITET` = 1) fra rundt 2015, slik at
+  oppfølgingen blir lang nok. Neste fødsel finnes via `fnr_mor`.
+
+## 6. Fruktbarhet per kommune
+
+**Problemstilling:** Hvordan varierer fruktbarheten mellom kommunene i Akershus, og hvordan utvikler den seg?
+
+- **Metode:** Fødsler per 1000 kvinner 15–49 år, etter alder og kommune. Sammenlign med SSBs tall som
+  kvalitetssjekk.
+- **Tilrettelegging:** Lite. Kvinner 15–49 år per kommune må hentes som nevner.
+
+---
+
+## Egne småanalyser (startet)
+
+| Analyse | Skript | Status |
+|---|---|---|
+| Julebarn: gir juler med mange fridager på hverdager flere fødsler i september? | `skript/julebarn.txt` | Ferdig: ingen støtte for hypotesen (se under) |
+| Ukrainske flyktninger (2022+): fødsler etter bosetting og fars bakgrunn | `skript/ukrainske_fodsler.txt` | Kjørt, se under |
+
+### Julebarn – resultat første kjøring (2026-11-03)
+
+Resultat: `skript/resultat/res_julebarn.txt`. Barn født i Norge 1990–2025, 2,1 mill. fødsler.
+
+- **Microdata:** Septembers andel av fødslene i aug–okt øker med 0,09 prosentpoeng per ekstra fridag
+  (p = 0,06, klyngerobuste standardfeil på år). Fra 1 til 5 fridager er det +0,37 prosentpoeng
+  (33,2 % → 33,5 %), om lag 1 % flere septemberfødsler eller 50–60 barn per år i hele landet.
+- **Ingen dose-respons:** Snittene for 1–5 fridager er 33,2 / 33,1 / 32,9 / 33,3 / 33,5 %.
+  Jul med 3 fridager ligger lavest.
+- **Kalendereffekt:** Ukedagen for julaften bestemmer også hvor mange hverdager september har året etter
+  (korrelasjon 0,43). Planlagte fødsler (keisersnitt, igangsettinger) skjer mest på hverdager.
+- **Lokal kontroll:** Regresjon på årstallene fra tabellen, med septembers andel av hverdagene i aug–okt
+  som kontroll, halverer effekten. Den blir da langt fra signifikant (t = 0,77, mot 1,68 uten kontroll).
+- **Konklusjon så langt:** Ingen støtte for hypotesen. Den svake sammenhengen skyldes i hovedsak antall
+  hverdager i september.
+- **Andre kjøring (kontroll og placebo):**
+  - **3a:** Med kontroll for hverdager blir effekten av fridager +0,05 prosentpoeng per dag
+    (p = 0,47), mot +0,09 (p = 0,06) uten kontroll. Effekten halveres og forsvinner, som i den
+    lokale analysen.
+  - **3b:** Fortsatt ingen dose-respons. Bare jul med 3 fridager skiller seg ut, og den ligger lavere.
+  - **4a placebo:** Fridager «påvirker» junifødsler, som er unnfanget i september:
+    −0,10 prosentpoeng per dag (p = 0,04). Effekten er like stor som den opprinnelige
+    septembereffekten, men med motsatt fortegn. Med kontroll for hverdager i juni (4b) blir den −0,07
+    (p = 0,12).
+- **Konklusjon:** Hypotesen får **ikke** støtte. Variabelen for fridager fanger opp hvordan kalenderen
+  faller året etter, ikke unnfangelser i jula. Placebotesten viser at kalendermønsteret alene gir
+  «signifikante» utslag av samme størrelse. Status: **Ferdig.** Begrensning: vi har bare fødselsmåned,
+  ikke dato.
+
+### Ukrainske flyktninger – resultat første kjøring (2026-11-03)
+
+Resultat: `skript/resultat/res_ukrainske_fodsler.txt`.
+
+- **Kontroll av metoden:** SFT for alle kvinner blir 1,39 (2023), 1,42 (2024) og 1,46 (2025), nær SSBs
+  offisielle tall. Metoden fungerer.
+- **Fruktbarhet:** Ukrainske flyktninger har SFT ≈ 0,75 alle tre årene, omtrent halvparten av
+  øvrige (1,38–1,48) og andre innvandrere (1,45–1,49). Ukrainere som kom før 2022 ligger på 1,15–1,23.
+  Akershus ligger på samme nivå som resten av landet.
+- **Har de født i Norge?** 5,5 % av flyktningkvinnene (15–49 år ved ankomst) har født etter ankomst.
+  For dem som kom i 2022, har 5,3 % født et barn unnfanget i Norge, med topp i alderen 25–34 år ved
+  ankomst (11–12 %).
+- **Far:** 1532 barn er født etter mors ankomst. 64 % har en ukrainsk far som også kom i 2022 eller senere,
+  2 % en ukrainsk far som bodde i Norge fra før, 5 % en norsk far og 16 % en far med annen landbakgrunn
+  (om lag 2/3 europeisk). 13 % har ingen registrert far. I Akershus er andelen ukrainske fedre lavere (54 %)
+  og andelen med annen landbakgrunn høyere (24 %).
+- **Familiegjenforente** er bare 100–250 kvinner. Tallene er usikre. 60 % av barna deres har far med
+  annen landbakgrunn.
+
+### Fødsler i Akershus – merknader etter første kjøring (2026-11-03)
+
+- **Datafeil:** `BEFOLKNING_PARITET` mangler for alle barn født i 2025. Tabellene med paritet er nå
+  begrenset til 2021–2024.
+- **Kvalitetssjekk:** Kommunetallene virker rimelige (6500–7300 fødsler per år).
+- **Innvandrermødre:** 35 % av fødslene er til innvandrermødre (Lørenskog 45 %, Ullensaker 46 %).
+- **Lavinntekt:** 7,6 % av fødslene, mot 25 % blant enslige og 24 % blant mødre med afrikansk landbakgrunn.
+- **Foreldrepenger:** 96 % blant sysselsatte, 15–19 % blant mødre på tiltak eller under utdanning.
+  Foreldrepenger følger altså arbeidstilknytningen tett og gir lite ny informasjon.
+
+## Mindre analyser
+
+- **Trangboddhet** blant familier med nyfødte, etter landbakgrunn og kommune (`BOFORHOLD_TRANGBODD`, går til
+  1.1.2024).
+- **Enslige mødre:** hvem de er, og bruk av overgangsstønad etter fødselen (`ENSLIGOVGFDT_MOTTAK`).
+- **Fødemåned:** sesongmønster etter landbakgrunn. Lite viktig, men lett å få til.
+- **Likekjønnede par:** små tall, så bare beskrivende tabeller på fylkesnivå.
+
+---
+
+# Helse, landbakgrunn og eldre innvandrere
+
+Bakgrunn: Et arrangement om at befolkningen blir både mer mangfoldig og eldre. Spørsmålene var
+hvordan helse og behov for helsetjenester varierer med landbakgrunn og oppholdstid, om alle får den
+helsehjelpen de trenger, og hva som skjer når flere innvandrere blir eldre. Første versjon 2026-11-30.
+
+**Viktig begrensning:** Microdata.no har ingen helseregistre (KPR/KUHR, NPR, IPLOS, Reseptregisteret,
+Dødsårsaksregisteret). Helse og bruk av tjenester må måles indirekte, gjennom trygdeytelser,
+bosted/boform og dødelighet. Spørsmålet om alle får den hjelpen de trenger, kan bare belyses, ikke
+besvares direkte.
+
+Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKAT`,
+`BEFOLKNING_INNGRUNN1`, `BEFOLKNING_FORSTDATO` (botid) og `BEFOLKNING_INNALDER`.
+
+| # | Analyse | Spørsmål i temaet | Prioritet | Status |
+|---|---|---|---|---|
+| H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | Ikke startet |
+| H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | Ikke startet |
+| H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | Ikke startet |
+| H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
+| H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
+| H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | Ikke startet |
+| H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt` |
+| H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | Ikke startet |
+
+Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i temaet.
+
+## H1. Uføretrygd og AAP etter landbakgrunn og botid
+
+- **Mål:** Andel 30–66 år med uføretrygd (`ARBSTATUS_AKT_VARIGUF`) eller AAP (`ARBSTATUS_AKT_ARBAP`)
+  i november 2024, etter landgruppe × botid × innvandringsgrunn. Bruk `logit` med kontroll for alder.
+- **Problemstilling:** Er forskjellene der fra starten, eller vokser de med botiden (slitasje i
+  tunge yrker)? Alder ved første uføretrygd kan finnes med forløpet `UFOERP2011FDT_MOTTAK`.
+
+## H2. Sykefravær etter landbakgrunn og yrke
+
+- **Mål:** Sykefraværsprosent per person: `SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1` /
+  `SYKEFRAVAR_AVTALTE_DAGSVERK1` (går til 2026-03).
+- **Problemstilling:** Skyldes forskjellene landbakgrunn eller yrkessammensetning
+  (`ARBLONN_ARB_YRKE_STYRK08`)?
+
+## H3. Dødelighet etter landbakgrunn
+
+- **Mål:** Bosatte 50+ per 1.1.2015 følges til 1.1.2026 med `BEFOLKNING_DOEDS_DATO`. Kaplan-Meier/Cox
+  etter landgruppe og botid.
+- **Forbehold:** Noen flytter ut av landet før de dør (laks-bias), så dødeligheten blir for lav for
+  innvandrere.
+
+## H4. Hvem bor på sykehjem?
+
+- **Mål:** Institusjon = ikke i privathusholdning (`INNTEKT_KODE_PRIVATHUSH1 = '0'`, 31.12.2023).
+  Tilleggsmål: omsorgsbolig o.l. (`BOFORHOLD_BYGNINGSTYPE` 151/159/721/722/729) og bor med voksne
+  barn (`BEFOLKNING_REGSTAT_HUSHTYP` 1.7.x / 2.x).
+- **Behov:** alder, kjønn, sivilstand og død i 2024–2025 (siste leveår).
+- **Merk:** `BOFORHOLD_*` gjelder bare privathusholdninger. Sykehjemsbeboere finnes derfor ikke der,
+  og institusjon må hentes fra `INNTEKT_KODE_PRIVATHUSH1`.
+- **Videre:** Hvis landsresultatet er interessant, kan det kjøres på fylkesnivå (Akershus mot landet).
+
+### H4 – resultat første kjøring (2026-11-30)
+
+Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem.txt`. 915 000 bosatte 67+, hvorav
+59 000 innvandrere.
+
+- **Målet fanger for få:** Bare 3,5 % av 80+ er «ikke i privathusholdning», noe som er altfor lavt for
+  sykehjem. Ytterligere 3,9 % bor i omsorgsbygg, trolig mange i sykehjemsbygg. v2 bruker en bred
+  definisjon (721/722/729).
+- **Asylmottak forstyrrer:** Østeuropeere 67–74 år (3,2 %) og innvandrere med under 10 års botid
+  (6,5 %) hadde høy andel på «institusjon». Dette er trolig ukrainske flyktninger fra 2022–2023 i
+  mottak. v2 holder dem som kom i 2022 eller senere utenfor.
+- **Familieomsorg (robust funn):** 27–34 % av innvandrere fra Øst-Europa, Asia og Afrika bor med voksne
+  barn eller i en flerfamiliehusholdning, mot 8–9 % av andre eldre. Andelen er like høy i alle
+  aldersgrupper.
+- **Institusjon:** Asiatiske innvandrere 80+ har lavest andel (1,8 % mot 3,5 %). Etter kontroll for
+  alder, kjønn, sivilstand og død er forskjellen ikke signifikant (OR 0,89). Sivilstand forklarer
+  mye: å ikke ha ektefelle gir OR 6–12.
+- **Mange nye eldre framover:** 34 000 innvandrere er 67–74 år, mot 12 600 som er 80+. Asia og
+  Øst-Europa har 7 ganger så mange i den yngste gruppen.
+- **Teknisk:** Andeler under ca. 1 % ble vist som 0 med `summarize(...) mean`. v2 bruker `rowpct`.
+
+### H4 – resultat andre kjøring (2026-11-30, v2)
+
+Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
+
+- **Målet fanger fortsatt bare om lag halvparten.** Med den brede definisjonen er 4,9 % av alle 80+ på
+  institusjon, og 12,8 % av alle 90+. SSB har langt flere på sykehjem. Mange beboere står trolig med
+  hjemmeadresse. Bruk tallene til å sammenligne grupper, ikke til nivåer.
+- **Mottak bekreftet:** Av innvandrere 67+ som kom i 2022–2023, er 9,6 % «ikke i privathusholdning», mot
+  1,4 % av alle andre. 3 300 av de 3 900 kommer fra Øst-Europa, de fleste trolig fra Ukraina. Disse er holdt utenfor.
+- **Ufiltrert er forskjellene tydelige** (80+, bred definisjon): ikke-innvandrere 4,9 %, Asia 3,0 %,
+  Afrika 3,8 %, Øst-Europa 5,4 %. Blant 75+ som døde i 2024–2025 var 12,1 % av ikke-innvandrerne på
+  institusjon, mot 6,2 % av dem fra Asia. 32 % av de asiatiske innvandrerne bodde med voksne barn,
+  mot 8,5 % av ikke-innvandrerne.
+- **Kontrollert forsvinner de fleste forskjellene:** Med samme alder, kjønn, sivilstand og død i
+  2024–2025 er det ingen signifikant forskjell for Asia (OR 0,97), Norden, Vest-Europa eller Øst-Europa.
+  Asiatiske eldre er yngre, også innenfor 80+, og det forklarer det meste av det lave rånivået.
+  Sivilstand ser ut til å bety mindre for forskjellen (andelen gifte er omtrent som hos andre). **Unntak: Afrika
+  har OR 1,8** (p < 0,001), men gruppen er liten (ca. 50 på institusjon blant 75+).
+- **Botid:** Blant innvandrere 75+ som kom før 2022, har de med under 10 års botid langt lavere
+  sannsynlighet for institusjon (OR ca. 3 for alle med lengre botid). De som kom sent i livet, bor oftere med
+  barn (34 %).
+- **Feil i v2, rettet i v3:** Treveistabellene (4, 5, 7, 8, 10) viste aldersfordeling innen Ja/Nei,
+  ikke andel Ja. Sivilstand «ukjent» ga OR 0 og 35 iterasjoner. Begge er rettet i v3, men
+  hovedkonklusjonene står seg uten disse tabellene.
+- **Fylkesnivå:** Gir trolig lite for institusjon. Bare ca. 50–300 innvandrere 80+ per landgruppe per fylke,
+  og bare noen få av dem på institusjon. For «bor med voksne barn» og antall eldre innvandrere (H6) kan
+  fylkesnivå fungere.
+
+## H5. Grunn- og hjelpestønad
+
+- `HJELPSTFDT_MOTTAK` / `GRUNNSTFDT_MOTTAK` etter landbakgrunn, sammenholdt med behov fra H1.
+  Et gap kan tyde på at rettighetene er lite kjent.
+
+## H6. Eldre innvandrere framover
+
+- Antall innvandrere 55–66, 67–79 og 80+ etter landgruppe og fylke/kommune. Avklar om Gran skal være
+  med hvis analysen gjelder Akershus.
+
+## H7. Levekår for eldre innvandrere
+
+- 67+: aleneboende, bor med voksne barn eller i flerfamiliehusholdning, supplerende stønad
+  (`ARBSTATUS_AKT_SUPPL`), lavinntekt EU-60 og trangboddhet (`BOFORHOLD_TRANGBODD`).
+- **v1 (2026-11-30):** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt`. Privathusholdninger
+  1.1.2024, uten dem som kom 2022+. Lavinntekt 2023, supplerende stønad og alderspensjon (nov. 2023),
+  trangbodd og eie/leie (1.1.2024). Logit for lavinntekt med og uten boform (skjuler det å bo med
+  voksne barn lav egen inntekt?), aleneboende, og supplerende stønad etter botid.
+
+## H8. Hvem gir omsorgen?
+
+- Andel innvandrere blant sykepleiere, helsefagarbeidere og pleiemedarbeidere (STYRK08 2221, 5321,
+  5322 o.l.), etter landbakgrunn, med utvikling 2015–2026. Se også helsearbeider-skriptene i
+  JOSliper-repoet.
+
+---
+
+## Forbehold
+
+- **Prikking:** Små grupper undertrykkes. Regresjoner tåler det bedre enn detaljerte tabeller. Analyser på
+  fylkesnivå eller med grove kommunegrupper.
+- **Sammenheng og årsak:** Analyse 2 og 3 viser sammenhenger, ikke årsaker. Hendelsesstudien i analyse 2 er det
+  nærmeste vi kommer en årsaksanalyse.
+- **Dataslutt:** Mange variabler (inntekt, trygd, arbeidsstatus, utdanning) går bare til 2024. Analyser som
+  trenger oppfølging etter fødselen, må bruke eldre fødselskull.

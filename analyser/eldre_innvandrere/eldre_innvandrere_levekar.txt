@@ -1,0 +1,391 @@
+// =====================================================================
+// Levekår for eldre innvandrere – hele landet
+// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H7)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Hvordan bor og lever eldre innvandrere sammenlignet med andre eldre? Bor de
+// oftere alene, eller med voksne barn? Har de oftere lav inntekt, supplerende stønad og trange
+// boliger? Hvordan varierer dette med landbakgrunn og botid?
+//
+// H4 (sykehjem) fant at 27–34 % av eldre innvandrere fra Asia, Afrika og Øst-Europa bor med
+// voksne barn, mot 8–9 % av andre eldre. H7 følger opp: hva betyr dette for inntekt og bolig, og
+// hvem er de som bor alene med lav inntekt?
+//
+// Mål (privathusholdninger):
+//   - Boform 1.1.2024: aleneboende, med partner, med voksne barn/flerfamilie (REGSTAT_HUSHTYP)
+//   - Lavinntekt EU-60 i 2023: husholdningsinntekt etter skatt per forbruksenhet under 60 % av
+//     medianen for alle i privathusholdninger i hele landet
+//   - Supplerende stønad (november 2023): minsteytelse til eldre med kort botid i Norge
+//   - Mottar ikke alderspensjon fra folketrygden (november 2023)
+//   - Trangbodd 1.1.2024 (SSBs definisjon: få rom og kvadratmeter per person)
+//   - Leier boligen 1.1.2024 (usikkert, se fallgruver om BOFORHOLD_EIE_LEIE)
+//
+// Populasjon: bosatte 1.1.2024, 67 år og eldre (alder ved utgangen av 2023), i privathusholdning
+// 31.12.2023. Innvandrere som kom i 2022 eller senere holdes utenfor, som i H4 (mange i mottak,
+// og de har ikke hele inntektsåret 2023 i Norge).
+// Geografi: hele landet.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN,
+//   BEFOLKNING_INVKAT, BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_INNGRUNN1,
+//   SIVSTANDFDT_SIVSTAND, INNTEKT_KODE_PRIVATHUSH1, INNTEKT_KODE_PRIVATHUSH2,
+//   INNTEKT_HUSH_IES_EU, BEFOLKNING_REGSTAT_HUSHTYP, BEFOLKNING_PERS_I_HUSHNR,
+//   ARBSTATUS_AKT_SUPPL, ARBSTATUS_AKT_ALDERSP, BOFORHOLD_TRANGBODD, BOFORHOLD_EIE_LEIE,
+//   BOFORHOLD_KOBLNIVAA_HUSH_BOLIG
+//
+// Laget 2026-11-30, v1. Landgrupper, botid og sivilstand som i eldre_innvandrere_sykehjem.txt (v3).
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Populasjon: bosatte 1.1.2024, 67 år og eldre
+// ---------------------------------------------------------------------
+create-dataset eldre
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2024-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+// Alder ved utgangen av 2023 (som Statistikkbanken for 1.1.2024)
+generate alder = 2024 - 1 - int(faarmnd/100)
+keep if alder >= 67
+
+generate fylke = substr(kommune, 1, 2)
+
+// ---------------------------------------------------------------------
+// 2. Kjennetegn
+// ---------------------------------------------------------------------
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INNGRUNN1
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SIVSTANDFDT_SIVSTAND
+import fdb/SIVSTANDFDT_SIVSTAND 2024-01-01 as sivst
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_KODE_PRIVATHUSH1
+import fdb/INNTEKT_KODE_PRIVATHUSH1 2023-12-31 as privhush
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_REGSTAT_HUSHTYP
+import fdb/BEFOLKNING_REGSTAT_HUSHTYP 2024-01-01 as hushtyp
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_PERS_I_HUSHNR
+import fdb/BEFOLKNING_PERS_I_HUSHNR 2024-01-01 as hushstr
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBSTATUS_AKT_SUPPL
+import fdb/ARBSTATUS_AKT_SUPPL 2023-11-30 as suppl_k
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBSTATUS_AKT_ALDERSP
+import fdb/ARBSTATUS_AKT_ALDERSP 2023-11-30 as aldp_k
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BOFORHOLD_TRANGBODD
+import fdb/BOFORHOLD_TRANGBODD 2024-01-01 as trangbodd
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BOFORHOLD_EIE_LEIE
+import fdb/BOFORHOLD_EIE_LEIE 2024-01-01 as eieleie
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BOFORHOLD_KOBLNIVAA_HUSH_BOLIG
+import fdb/BOFORHOLD_KOBLNIVAA_HUSH_BOLIG 2024-01-01 as koblniva
+
+// ---------------------------------------------------------------------
+// 3. Lavinntekt EU-60 for 2023 (kodesnutten lavinntekt_eu60.txt)
+// Medianen beregnes for alle i privathusholdninger i hele landet, ikke bare for de eldre.
+// ---------------------------------------------------------------------
+create-dataset hushinnt
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_HUSH_IES_EU
+import fdb/INNTEKT_HUSH_IES_EU 2023-12-31 as ies
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_KODE_PRIVATHUSH2
+import fdb/INNTEKT_KODE_PRIVATHUSH2 2023-12-31 as privhush2
+keep if privhush2 == '1'
+drop if sysmiss(ies)
+generate alle = 1
+aggregate (median) ies -> median_ies, by(alle)
+generate lav = 0
+replace lav = 1 if ies < 0.6 * median_ies
+merge ies lav into eldre
+delete-dataset hushinnt
+use eldre
+
+// ---------------------------------------------------------------------
+// 4. Avledede variabler
+// ---------------------------------------------------------------------
+
+// Aldersgrupper (numerisk, så de kan brukes med i. i logit)
+generate aldgr = 5
+replace aldgr = 1 if alder < 75
+replace aldgr = 2 if alder >= 75 & alder < 80
+replace aldgr = 3 if alder >= 80 & alder < 85
+replace aldgr = 4 if alder >= 85 & alder < 90
+define-labels aldgrtxt 1 '67–74 år' 2 '75–79 år' 3 '80–84 år' 4 '85–89 år' 5 '90 år og over'
+assign-labels aldgr aldgrtxt
+
+generate alder80 = 0
+replace alder80 = 1 if alder >= 80
+define-labels alder80txt 0 '67–79 år' 1 '80 år og over'
+assign-labels alder80 alder80txt
+
+// Landgruppe for innvandrere, som i H4. Rekkefølgen i recode betyr noe: Norden og Øst-Europa
+// må komme før det brede Europa-intervallet.
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+assign-labels lgr lgrtxt
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+define-labels kvinnetxt 0 'Mann' 1 'Kvinne'
+assign-labels kvinne kvinnetxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+
+// Botid (år siden første opphold). 30+ er delt i 30–39 og 40+, fordi full alderspensjon krever
+// 40 års trygdetid. Supplerende stønad er for dem med kort botid.
+generate ankaar = int(forstdato/10000)
+generate botid = 2024 - ankaar
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 10
+replace botgr = 2 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 3 if invkat == 'B' & botid >= 20 & botid < 30
+replace botgr = 4 if invkat == 'B' & botid >= 30 & botid < 40
+replace botgr = 5 if invkat == 'B' & botid >= 40
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 10 år' 2 '10–19 år' 3 '20–29 år' 4 '30–39 år' 5 '40 år og mer' 9 'Ukjent'
+assign-labels botgr botgrtxt
+
+// Innvandret 2022 eller senere: holdes utenfor (se toppen)
+generate nyank = 0
+replace nyank = 1 if invkat == 'B' & ankaar >= 2022
+
+// Innvandringsgrunn (registrert fra 1990, så mange eldre innvandrere har 'Ukjent')
+generate grunn = 'ikke innv.'
+replace grunn = 'UKJ' if invkat == 'B'
+replace grunn = inngrunn if invkat == 'B' & inlist(inngrunn, 'ARB', 'FAM', 'FLU', 'UTD', 'ANN')
+
+// Sivilstand 1.1.2024
+generate sivgr = 9
+replace sivgr = 1 if inlist(sivst, '2', '6')
+replace sivgr = 2 if inlist(sivst, '3', '9')
+replace sivgr = 3 if inlist(sivst, '4', '5', '7', '8')
+replace sivgr = 4 if sivst == '1'
+define-labels sivgrtxt 1 'Gift/partner' 2 'Enke/enkemann' 3 'Skilt/separert' 4 'Ugift' 9 'Ukjent'
+assign-labels sivgr sivgrtxt
+
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// Boform 1.1.2024 (privathusholdninger)
+generate hh = substr(hushtyp, 1, 3)
+generate boform = 9
+replace boform = 1 if hh == '1.1'
+// Husholdninger med barn under 18 år (1.3–1.6) er sjeldne blant 67+ og legges til par, så
+// kategorien ikke blir så liten at boform fjernes fra regresjonene.
+replace boform = 2 if inlist(hh, '1.2', '1.3', '1.4', '1.5', '1.6')
+replace boform = 3 if hh == '1.7' | substr(hushtyp, 1, 1) == '2'
+define-labels boformtxt 1 'Aleneboende' 2 'Par uten barn o.a.' 3 'Med voksne barn / flerfamilie' 9 'Ukjent'
+assign-labels boform boformtxt
+
+generate alene = 0
+replace alene = 1 if boform == 1
+assign-labels alene jatxt
+
+generate medbarn = 0
+replace medbarn = 1 if boform == 3
+assign-labels medbarn jatxt
+
+// Lavinntekt: manglende (ikke med i medianberegningen) får egen kode, ikke 0
+generate lavinnt = 9
+replace lavinnt = 0 if lav == 0
+replace lavinnt = 1 if lav == 1
+define-labels lavinnttxt 0 'Ikke lavinntekt' 1 'Lavinntekt (EU-60)' 9 'Ukjent'
+assign-labels lavinnt lavinnttxt
+
+// 0/1-versjon til regresjonen, manglende forblir manglende
+generate lav01 = lav
+
+// Supplerende stønad og alderspensjon (november 2023). Manglende = ikke mottaker.
+generate suppl = 0
+replace suppl = 1 if suppl_k == '1'
+assign-labels suppl jatxt
+
+generate ikkeap = 1
+replace ikkeap = 0 if aldp_k == '1'
+define-labels ikkeaptxt 0 'Mottar alderspensjon' 1 'Mottar ikke alderspensjon'
+assign-labels ikkeap ikkeaptxt
+
+// Trangbodd 1.1.2024. Manglende og uoppgitt får egen kode.
+generate trang = 9
+replace trang = 0 if trangbodd == '2'
+replace trang = 1 if trangbodd == '1'
+define-labels trangtxt 0 'Ikke trangbodd' 1 'Trangbodd' 9 'Uoppgitt / ikke koblet til bolig'
+assign-labels trang trangtxt
+
+// Eie/leie 1.1.2024. Statistisk koblede husholdninger (STAT) har anslått eierstatus, som gir for
+// mange eiere. De skilles ut som egen gruppe.
+generate eie = 9
+replace eie = 1 if inlist(eieleie, '1', '2')
+replace eie = 2 if eieleie == '3'
+replace eie = 3 if koblniva == 'STAT'
+define-labels eietxt 1 'Eier' 2 'Leier' 3 'Statistisk koblet (usikker)' 9 'Ukjent'
+assign-labels eie eietxt
+
+// Sammensatt mål: aleneboende med lavinntekt
+generate alenelav = 0
+replace alenelav = 1 if alene == 1 & lavinnt == 1
+assign-labels alenelav jatxt
+
+// ---------------------------------------------------------------------
+// 5. Tabeller
+// Andeler vises som radprosent av 0/1-variabler, ikke som gjennomsnitt med summarize(), fordi
+// 0/1-variabler winsoriseres per undergruppe og andeler under 1 % da blir 0.
+// ---------------------------------------------------------------------
+
+textblock
+# Levekår for eldre innvandrere, hele landet 1.1.2024 (H7, versjon 1)
+
+Bosatte 67 år og over 1.1.2024 (alder ved utgangen av 2023). Innvandrere som kom i 2022 eller
+senere er holdt utenfor. Tabellene etter kontrollen gjelder bare personer i privathusholdning
+(ikke institusjon).
+
+- **Lavinntekt (EU-60), 2023:** husholdningens inntekt etter skatt per forbruksenhet under 60 % av
+  medianen for alle i privathusholdninger. Formue er ikke med, så eldre med nedbetalt bolig og
+  lav pensjon kan telle som lavinntekt.
+- **Supplerende stønad og alderspensjon:** mottak i november 2023.
+- **Trangbodd og eie/leie:** 1.1.2024. Eierstatus er usikker for statistisk koblede husholdninger.
+
+Tallene er støylagt av microdata.no. Celler med 1–4 vises som 0.
+
+## 0a. Kontroll: privathusholdning etter landgruppe, inkl. dem som kom 2022+ (antall)
+endblock
+tabulate lgr privhush, missing
+
+textblock
+## 0b. Kontroll: lavinntekt etter privathusholdning (antall)
+Alle i privathusholdning bør ha kode 0 eller 1. Ukjent bør i hovedsak være institusjonsbeboere.
+endblock
+tabulate privhush lavinnt, missing
+
+keep if nyank == 0
+keep if privhush == '1'
+
+textblock
+## 1. Eldre i privathusholdning etter landgruppe og alder (antall)
+endblock
+tabulate lgr aldgr
+
+textblock
+## 2. Boform etter landgruppe, 67–79 år (radprosent)
+endblock
+tabulate lgr boform if alder80 == 0, rowpct
+
+textblock
+## 3. Boform etter landgruppe, 80 år og over (radprosent)
+endblock
+tabulate lgr boform if alder80 == 1, rowpct
+
+textblock
+## 4. Aleneboende etter landgruppe og kjønn (radprosent)
+Les kolonnen «Ja» for hvert kjønn.
+endblock
+tabulate lgr alene kvinne, rowpct
+
+textblock
+## 5. Lavinntekt (EU-60) i 2023 etter landgruppe (radprosent)
+endblock
+tabulate lgr lavinnt, rowpct
+
+textblock
+## 6. Lavinntekt etter landgruppe og boform (radprosent)
+Les kolonnen «Lavinntekt» for hver boform. Bor man med voksne barn, deler man husholdningsinntekt
+med dem. Det kan skjule at den eldre selv har lav inntekt.
+endblock
+tabulate lgr lavinnt boform if boform != 9, rowpct
+
+textblock
+## 7. Inntekt etter skatt per forbruksenhet (median, kroner) etter landgruppe og boform
+Kontinuerlige variabler er winsorisert, og medianen er glattet av microdata.no.
+endblock
+tabulate lgr boform if boform != 9, summarize(ies) p50
+
+textblock
+## 8. Supplerende stønad og alderspensjon etter landgruppe (radprosent)
+Supplerende stønad gis til eldre med kort trygdetid i Norge. Ikke-innvandrere har nesten aldri
+stønaden.
+endblock
+tabulate lgr suppl, rowpct
+tabulate lgr ikkeap, rowpct
+
+textblock
+## 9. Innvandrere: supplerende stønad, ikke alderspensjon og lavinntekt etter botid (radprosent)
+Botid er år siden første opphold i Norge. Full alderspensjon krever 40 års trygdetid.
+endblock
+tabulate botgr suppl if innv == 1, rowpct
+tabulate botgr ikkeap if innv == 1, rowpct
+tabulate botgr lavinnt if innv == 1, rowpct
+
+textblock
+## 10. Innvandrere: supplerende stønad etter innvandringsgrunn (radprosent)
+Innvandringsgrunn registreres bare for dem som kom fra 1990. De som kom før, står som UKJ.
+endblock
+tabulate grunn suppl if innv == 1, rowpct
+
+textblock
+## 11. Trangbodd etter landgruppe (radprosent)
+endblock
+tabulate lgr trang, rowpct
+
+textblock
+## 12. Trangbodd etter landgruppe og boform (radprosent)
+Les kolonnen «Trangbodd». Eldre som bor med voksne barn, bor trolig oftere trangt.
+endblock
+tabulate lgr trang boform if boform != 9, rowpct
+
+textblock
+## 13. Eie/leie etter landgruppe (radprosent)
+Statistisk koblede husholdninger er skilt ut, fordi eierstatusen deres er anslått og gir for mange
+eiere. Sammenlign derfor gruppene innbyrdes, ikke nivåene med Statistikkbanken.
+endblock
+tabulate lgr eie, rowpct
+
+textblock
+## 14. Aleneboende med lavinntekt etter landgruppe og alder (radprosent)
+Les kolonnen «Ja». Denne gruppen har minst sikkerhetsnett: lav inntekt og ingen i husholdningen.
+endblock
+tabulate lgr alenelav alder80, rowpct
+
+// ---------------------------------------------------------------------
+// 6. Regresjoner
+// ---------------------------------------------------------------------
+
+textblock
+## 15. Logistisk regresjon: lavinntekt (EU-60), alle 67+ i privathusholdning (oddsratio)
+Hver landgruppe sammenlignes med ikke-innvandrere med samme alder, kjønn, sivilstand og boform.
+Boform er med, fordi det å bo med voksne barn gir høyere husholdningsinntekt. Kontinuerlige variabler
+er winsorisert.
+endblock
+logit lav01 i.lgr i.aldgr kvinne i.sivgr i.boform if sivgr != 9 & boform != 9, or
+
+textblock
+## 16. Samme modell uten boform (oddsratio)
+Forskjellen mellom 15 og 16 viser hvor mye av forskjellene i lavinntekt som skjules av at mange
+innvandrere bor med voksne barn.
+endblock
+logit lav01 i.lgr i.aldgr kvinne i.sivgr if sivgr != 9 & boform != 9, or
+
+textblock
+## 17. Logistisk regresjon: aleneboende (oddsratio)
+endblock
+logit alene i.lgr i.aldgr kvinne i.sivgr if sivgr != 9, or
+
+textblock
+## 18. Bare innvandrere: supplerende stønad etter botid (oddsratio)
+Referanse: botid under 10 år. Landgruppe, alder, kjønn, sivilstand og boform er holdt like.
+endblock
+logit suppl i.botgr i.lgr i.aldgr kvinne i.sivgr i.boform if innv == 1 & botgr != 9 & sivgr != 9 & boform != 9, or
+
+textblock
+## 19. Bare innvandrere: lavinntekt etter botid (oddsratio)
+endblock
+logit lav01 i.botgr i.lgr i.aldgr kvinne i.sivgr i.boform if innv == 1 & botgr != 9 & sivgr != 9 & boform != 9, or
+
+citation
