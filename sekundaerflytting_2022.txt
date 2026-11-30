@@ -1,0 +1,415 @@
+// =====================================================================
+// Sekundærflytting blant flyktninger som kom 24.2.2022 eller senere (Akershus)
+//
+// Akershus omfatter her også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+//
+// Populasjon: innvandringsgrunn flukt (FLU), første oppholdsdato 24.2.2022 eller senere,
+// bosatt 1.1. minst ett av årene 2023–2026. Familiegjenforente er ikke med.
+//   1 Ukrainere
+//   2 Andre flyktninger
+//
+// Flytting måles som ulik bostedskommune 1.1. i to påfølgende år. Flytting i 2023 = 1.1.2023 til
+// 1.1.2024 (variabler som slutter på 2023).
+//
+// Flyttetype bygger på IMDis første bosettingskommune (INTRO_FORST_BOSETTING_KOMMNR):
+//   1 Til første bosettingskommune: primærbosetting, ikke sekundærflytting
+//   2 Sekundærflytting: personen har allerede vært registrert i første bosettingskommune
+//   3 Før bosetting: flytting til en annen kommune, første bosettingskommune nås senere
+//   4 Uklart: personen er aldri registrert i første bosettingskommune per 1.1. Trolig for det meste
+//     sekundærflytting, der bosettingskommunen ble forlatt mellom to nyttår
+//   9 Ikke i introregisteret: flyttetype er ukjent. Holdes utenfor hovedtallene og vises for seg
+//
+// Variabler: https://microdata.no/discovery/variable/no.ssb.fdb/58/{VARIABELNAVN}
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_INNGRUNN1, BEFOLKNING_FORSTDATO, BEFOLKNING_LANDBAK3GEN,
+//   BEFOLKNING_KJOENN, BEFOLKNING_FOEDSELS_AAR_MND, ARBSTATUS_PERS_STATUS8, SOSHJLPZFDT_BIDB,
+//   SOSHJELP_BIDRAG, NUDB_BU, INTRO_FORST_BOSETTING_KOMMNR
+// Laget 2026-11-05
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Bosted og IMDi-kommune. Starter med hele befolkningen fordi hvert ledd i recode må endre
+//    minst 10 enheter.
+// ---------------------------------------------------------------------
+create-dataset flykt
+import fdb/BEFOLKNING_KJOENN as kjonn
+
+for aar in 2023 : 2026
+  let dato = $aar ++ "-01-01"
+  let var = bo ++ $aar
+  import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+// IMDis første bosettingskommune. Siste rapporteringsår brukes først.
+for aar in 2022 : 2025
+  let dato = $aar ++ "-12-31"
+  let var = forst ++ $aar
+  import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+end
+generate forst = forst2025
+replace forst = forst2024 if sysmiss(forst)
+replace forst = forst2023 if sysmiss(forst)
+replace forst = forst2022 if sysmiss(forst)
+
+generate deltok = '1'
+replace deltok = '0' if sysmiss(forst)
+define-labels deltoktxt '0' 'Ikke i introregisteret' '1' 'I introregisteret'
+assign-labels deltok deltoktxt
+
+// Noen gamle IMDi-koder gjelder for få personer til å omkodes alene. Derfor legges IMDi-koden inn i
+// en kopi av bo2023 for hele befolkningen, og hentes tilbake etter omkodingen, bare for deltakerne.
+generate kode = bo2023
+replace kode = forst if deltok == '1'
+
+// Kommunenumre før regionreformen 1.1.2024 -> numre fra 2024.
+// Ålesund (1507) settes til 1508, så bosatte i Haram (1580 fra 2024) telles feilaktig som flyttere.
+// Reglene er kontrollert mot kommunekorrespondanser_1977-2024.csv i github.com/AnalyseABO/dimensjoner.
+recode bo2023 kode ('1507' = '1508') ('3001' = '3101') ('3002' = '3103') ('3003' = '3105') ('3004' = '3107') ('3005' = '3301') ('3006' = '3303') ('3007' = '3305') ('3011' = '3110') ('3012' = '3124') ('3013' = '3122') ('3014' = '3118') ('3015' = '3116') ('3016' = '3120') ('3017' = '3112') ('3018' = '3114') ('3019' = '3216') ('3020' = '3207') ('3021' = '3218') ('3022' = '3214') ('3023' = '3212') ('3024' = '3201') ('3025' = '3203') ('3026' = '3226') ('3027' = '3224') ('3028' = '3220') ('3029' = '3222') ('3030' = '3205') ('3031' = '3232') ('3032' = '3230') ('3033' = '3209') ('3034' = '3228') ('3035' = '3240') ('3036' = '3238') ('3037' = '3242') ('3038' = '3310') ('3039' = '3320') ('3040' = '3322') ('3041' = '3324') ('3042' = '3326') ('3043' = '3328') ('3044' = '3330') ('3045' = '3332') ('3046' = '3318') ('3047' = '3316') ('3048' = '3314') ('3049' = '3312') ('3050' = '3334') ('3051' = '3336') ('3052' = '3338') ('3053' = '3236') ('3054' = '3234') ('3801' = '3901') ('3802' = '3903') ('3803' = '3905') ('3804' = '3907') ('3805' = '3909') ('3806' = '4001') ('3807' = '4003') ('3808' = '4005') ('3811' = '3911') ('3812' = '4010') ('3813' = '4012') ('3814' = '4014') ('3815' = '4016') ('3816' = '4018') ('3817' = '4020') ('3818' = '4026') ('3819' = '4024') ('3820' = '4022') ('3821' = '4028') ('3822' = '4030') ('3823' = '4032') ('3824' = '4034') ('3825' = '4036') ('5401' = '5501') ('5402' = '5503') ('5403' = '5601') ('5404' = '5634') ('5405' = '5607') ('5406' = '5603') ('5411' = '5510') ('5412' = '5512') ('5413' = '5514') ('5414' = '5516') ('5415' = '5518') ('5416' = '5520') ('5417' = '5522') ('5418' = '5524') ('5419' = '5526') ('5420' = '5528') ('5421' = '5530') ('5422' = '5532') ('5423' = '5534') ('5424' = '5536') ('5425' = '5538') ('5426' = '5540') ('5427' = '5542') ('5428' = '5544') ('5429' = '5546') ('5430' = '5612') ('5432' = '5614') ('5433' = '5616') ('5434' = '5618') ('5435' = '5620') ('5436' = '5622') ('5437' = '5610') ('5438' = '5624') ('5439' = '5626') ('5440' = '5630') ('5441' = '5628') ('5442' = '5636') ('5443' = '5632') ('5444' = '5605')
+replace forst = kode if deltok == '1'
+drop kode
+
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+keep if inngrunn == 'FLU' & forstdato >= 20220224
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025) & sysmiss(bo2026)
+keep if bosatt == 1
+
+generate gruppe = '2'
+replace gruppe = '1' if landbak == '148'
+define-labels gruppetxt '1' 'Ukrainere' '2' 'Andre flyktninger'
+assign-labels gruppe gruppetxt
+
+// Alder 1.1.2025
+generate alder = 2024 - int(faarmnd/100)
+generate aldgr = '4'
+replace aldgr = '1' if alder < 18
+replace aldgr = '2' if alder >= 18 & alder <= 29
+replace aldgr = '3' if alder >= 30 & alder <= 44
+replace aldgr = '5' if alder >= 67
+define-labels aldgrtxt '1' '0-17 år' '2' '18-29 år' '3' '30-44 år' '4' '45-66 år' '5' '67 år og eldre'
+assign-labels aldgr aldgrtxt
+// Alder ved ankomst, for målgruppen 18–55 år i introduksjonsprogrammet
+generate ankalder = int(forstdato/10000) - int(faarmnd/100)
+
+// ---------------------------------------------------------------------
+// 2. Region, flyttestatus og flyttetype
+// ---------------------------------------------------------------------
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+define-labels regtxt '1' 'Råde' '2' 'Kongsberg' '3' 'Oslo' '4' 'Akershus' '5' 'Østfold og Buskerud ellers' '6' 'Resten av landet' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+  let bovar = bo ++ $aar
+  let akvar = ak ++ $aar
+  let regvar = reg ++ $aar
+  generate $akvar = '0'
+  replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+  replace $akvar = '9' if sysmiss($bovar)
+  assign-labels $akvar aktxt
+  generate $regvar = '6'
+  replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+  replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+  replace $regvar = '3' if $bovar == '0301'
+  replace $regvar = '2' if $bovar == '3303'
+  replace $regvar = '1' if $bovar == '3112'
+  replace $regvar = '9' if sysmiss($bovar)
+  assign-labels $regvar regtxt
+end
+
+// Har personen vært registrert i første bosettingskommune per 1.1. dette året eller tidligere?
+generate hv2023 = 0
+replace hv2023 = 1 if bo2023 == forst & ak2023 != '9'
+replace hv2023 = 0 if deltok == '0'
+for aar in 2024 : 2026
+  let forrige = $aar - 1
+  let h0 = hv ++ $forrige
+  let h1 = hv ++ $aar
+  let b1 = bo ++ $aar
+  let a1 = ak ++ $aar
+  generate $h1 = $h0
+  replace $h1 = 1 if $b1 == forst & $a1 != '9'
+  replace $h1 = 0 if deltok == '0'
+end
+
+define-labels sttxt '0' 'Ikke i Akershus' '1' 'Flyttet ut av Akershus' '2' 'Flyttet inn til Akershus' '3' 'Flyttet innad i Akershus' '4' 'Bodde i samme kommune' '5' 'Utvandret eller død' '7' 'Ny i Akershus (ikke bosatt 1.1.)'
+define-labels fttxt '0' 'Flyttet ikke' '1' 'Til første bosettingskommune' '2' 'Sekundærflytting' '3' 'Før bosetting' '4' 'Uklart' '9' 'Ikke i introregisteret'
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' 'ikke' 'Utenfor Akershus'
+
+for aar in 2023 : 2025
+  let neste = $aar + 1
+  let b1 = bo ++ $aar
+  let b2 = bo ++ $neste
+  let a1 = ak ++ $aar
+  let a2 = ak ++ $neste
+  let h1 = hv ++ $aar
+  let st = st ++ $aar
+  let ft = ft ++ $aar
+  let kom = kom ++ $aar
+  generate $st = '0'
+  replace $st = '4' if $a1 == '1' & $a2 == '1'
+  replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+  replace $st = '1' if $a1 == '1' & $a2 == '0'
+  replace $st = '2' if $a1 == '0' & $a2 == '1'
+  replace $st = '5' if $a1 == '1' & $a2 == '9'
+  replace $st = '7' if $a1 == '9' & $a2 == '1'
+  assign-labels $st sttxt
+  // Flyttetype for alle som flyttet mellom kommuner i Norge
+  generate $ft = '0'
+  replace $ft = '4' if $a1 != '9' & $a2 != '9' & $b1 != $b2
+  replace $ft = '3' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & hv2026 == 1
+  replace $ft = '1' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $b2 == forst & $h1 == 0
+  replace $ft = '2' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $h1 == 1
+  replace $ft = '9' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & deltok == '0'
+  assign-labels $ft fttxt
+  // Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+  generate $kom = 'ikke'
+  replace $kom = $b1 if $a1 == '1'
+  replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+  assign-labels $kom komtxt
+end
+
+textblock
+# Sekundærflytting blant flyktninger som kom 2022 eller senere
+
+Alle tall er støylagt, så celler under ca. 30 er usikre. Akershus omfatter også Gran, som overføres til
+fylket i 2028. Flytting måles mellom 1.1. i to påfølgende år.
+
+**Flyttetype** bygger på IMDis første bosettingskommune:
+- **Til første bosettingskommune:** primærbosetting, ikke sekundærflytting.
+- **Sekundærflytting:** personen har allerede vært registrert i første bosettingskommune.
+- **Før bosetting:** flytting til en annen kommune, første bosettingskommune nås senere.
+- **Uklart:** personen er aldri registrert i første bosettingskommune per 1.1.
+- **Ikke i introregisteret:** flyttetype er ukjent.
+
+## Hvor mange er i introregisteret?
+endblock
+tabulate gruppe deltok, rowpct
+textblock
+## Målgruppen: 18–55 år ved ankomst. Hvor mange er i introregisteret?
+Alder er årstall for ankomst minus fødselsår. Prosent per rad.
+endblock
+tabulate gruppe deltok if ankalder >= 18 & ankalder <= 55, rowpct
+
+textblock
+## Inn- og utflytting i 2023 etter flyttetype
+Antall flyttinger over fylkesgrensen, etter flyktninggruppe.
+endblock
+tabulate gruppe st2023 ft2023 if inlist(st2023, '1', '2')
+
+textblock
+## Inn- og utflytting i 2024 etter flyttetype
+endblock
+tabulate gruppe st2024 ft2024 if inlist(st2024, '1', '2')
+
+textblock
+## Inn- og utflytting i 2025 etter flyttetype
+endblock
+tabulate gruppe st2025 ft2025 if inlist(st2025, '1', '2')
+
+textblock
+## Flytting innad i Akershus i 2025 etter flyttetype
+endblock
+tabulate gruppe ft2025 if st2025 == '3'
+
+textblock
+## Flytting per Akershus-kommune i 2024: bare sekundærflytting
+Innflytting gjelder tilflyttingskommunen, de andre kolonnene kommunen 1.1.2024.
+endblock
+tabulate kom2024 st2024 if ft2024 == '2' & inlist(st2024, '1', '2', '3')
+
+textblock
+## Flytting per Akershus-kommune i 2025: bare sekundærflytting
+endblock
+tabulate kom2025 st2025 if ft2025 == '2' & inlist(st2025, '1', '2', '3')
+
+textblock
+## Hvor kom sekundærflytterne til Akershus fra? Flytting i 2025
+Antall etter bosted 1.1.2025.
+endblock
+tabulate reg2025 gruppe if st2025 == '2' & ft2025 == '2'
+
+textblock
+## Hvor flyttet sekundærflytterne fra Akershus? Flytting i 2025
+Antall etter bosted 1.1.2026.
+endblock
+tabulate reg2026 gruppe if st2025 == '1' & ft2025 == '2'
+
+textblock
+## Uten IMDi-kommune: inn- og utflytting i 2024
+Personer utenfor introregisteret. Flyttetypen er ukjent, så disse er ikke med i hovedtallene.
+endblock
+tabulate st2024 gruppe if deltok == '0' & inlist(st2024, '1', '2')
+
+textblock
+## Uten IMDi-kommune: inn- og utflytting i 2025
+endblock
+tabulate st2025 gruppe if deltok == '0' & inlist(st2025, '1', '2')
+
+textblock
+## Uten IMDi-kommune: alder blant inn- og utflyttere i 2025
+endblock
+tabulate aldgr st2025 if deltok == '0' & inlist(st2025, '1', '2')
+
+// ---------------------------------------------------------------------
+// 3. Hvem flytter? Voksne 18–66 år som har vært i første bosettingskommune, flytting i 2025.
+//    Situasjonen før flyttingen: november og desember 2024 og året 2024.
+//    Situasjonen etter flyttingen: desember 2025.
+// ---------------------------------------------------------------------
+clone-dataset flykt hvem
+use hvem
+keep if alder >= 18 & alder <= 66 & hv2025 == 1
+
+generate hg = '0'
+replace hg = '5' if ak2025 == '0' & ak2026 == '0' & bo2025 == bo2026
+replace hg = '4' if st2025 == '4'
+replace hg = '3' if st2025 == '3' & ft2025 == '2'
+replace hg = '2' if st2025 == '2' & ft2025 == '2'
+replace hg = '1' if st2025 == '1' & ft2025 == '2'
+keep if hg != '0'
+define-labels hgtxt '1' 'Sekundærflytting ut av Akershus' '2' 'Sekundærflytting inn til Akershus' '3' 'Sekundærflytting innad i Akershus' '4' 'Ble boende i Akershus' '5' 'Ble boende i resten av landet'
+assign-labels hg hgtxt
+
+import fdb/ARBSTATUS_PERS_STATUS8 2024-11-16 as status2024
+import fdb/SOSHJLPZFDT_BIDB 2024-12-31 as bidb2024
+import fdb/SOSHJELP_BIDRAG 2024-12-31 as bidrag_des2024
+import fdb/SOSHJELP_BIDRAG 2025-12-31 as bidrag_des2025
+import fdb/NUDB_BU 2024-08-01 as nus
+
+generate s2 = substr(status2024,1,2)
+generate s4 = substr(status2024,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+// Personer uten status i november 2024 ligger i kategori 8. De er for få til en egen kategori.
+define-labels arbtxt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent eller ikke registrert'
+assign-labels arb arbtxt
+
+generate sos2024 = 1
+replace sos2024 = 0 if sysmiss(bidb2024)
+generate sosdes2024 = 1
+replace sosdes2024 = 0 if sysmiss(bidrag_des2024)
+generate sosdes2025 = 1
+replace sosdes2025 = 0 if sysmiss(bidrag_des2025)
+
+generate nus1 = substr(nus,1,1)
+generate utd = '9'
+replace utd = '1' if inlist(nus1, '0', '1', '2')
+replace utd = '2' if inlist(nus1, '3', '4', '5')
+replace utd = '3' if inlist(nus1, '6', '7', '8')
+define-labels utdtxt '1' 'Grunnskole eller lavere' '2' 'Videregående' '3' 'Høyere utdanning' '9' 'Ukjent'
+assign-labels utd utdtxt
+
+define-labels kjonntxt '1' 'Menn' '2' 'Kvinner'
+assign-labels kjonn kjonntxt
+
+textblock
+## Hvem flytter? Antall voksne 18–66 år i hver gruppe, flytting i 2025
+Bare personer som har vært i første bosettingskommune. Sammenlign innflytterne med begge gruppene som ble
+boende: dem i Akershus og dem i resten av landet, der de fleste innflytterne kom fra.
+endblock
+tabulate hg gruppe
+
+textblock
+## Kjønn etter gruppe
+Prosent per rad.
+endblock
+tabulate hg kjonn, rowpct
+
+textblock
+## Alder 1.1.2025 etter gruppe
+endblock
+tabulate hg aldgr, rowpct
+
+textblock
+## Utdanning etter gruppe
+Se på andelen «Ukjent» før du tolker resten.
+endblock
+tabulate hg utd, rowpct
+
+textblock
+## Arbeidsstatus november 2024 (før flyttingen), ukrainere
+endblock
+tabulate hg arb if gruppe == '1', rowpct
+
+textblock
+## Arbeidsstatus november 2024 (før flyttingen), andre flyktninger
+endblock
+tabulate hg arb if gruppe == '2', rowpct
+
+textblock
+## Andel med sosialhjelp i 2024 (året før flyttingen)
+Gj.snitt = andel som fikk økonomisk sosialhjelp. Frekvens = antall voksne i cellen.
+endblock
+tabulate hg gruppe, summarize(sos2024) mean freq
+
+textblock
+## Andel med sosialhjelp i desember 2024 (før flyttingen)
+endblock
+tabulate hg gruppe, summarize(sosdes2024) mean freq
+
+textblock
+## Andel med sosialhjelp i desember 2025 (etter flyttingen)
+For flytterne er det kommunen de flyttet til som betaler nå.
+endblock
+tabulate hg gruppe, summarize(sosdes2025) mean freq
+
+textblock
+## Mottakere i desember 2025: beløp i måneden
+p50 = medianbeløp i kroner. Sum = samlet beløp i cellen, som er støylagt.
+endblock
+tabulate hg gruppe if sosdes2025 == 1, summarize(bidrag_des2025) p50 sum freq
+
+// ---------------------------------------------------------------------
+// 4. Hvem er utenfor introregisteret? Personer som var 18–55 år ved ankomst.
+//    Viser hva de gjør, ikke hvorfor de ikke startet i programmet.
+// ---------------------------------------------------------------------
+clone-dataset flykt utenfor
+use utenfor
+keep if ankalder >= 18 & ankalder <= 55
+
+import fdb/ARBSTATUS_PERS_STATUS8 2024-11-16 as status2024
+import fdb/BEFOLKNING_STATUSKODE 2026-01-01 as stat2026
+
+generate s2 = substr(status2024,1,2)
+generate s4 = substr(status2024,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+replace arb = '9' if sysmiss(status2024)
+define-labels arb2txt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent' '9' 'Ikke registrert november 2024'
+assign-labels arb arb2txt
+
+textblock
+## Ukrainere 18–55 år ved ankomst: arbeidsstatus november 2024, i og utenfor introregisteret
+Prosent per rad. «Ikke registrert» er blant annet personer som ikke var bosatt da. Personer utenfor
+registeret med status Introduksjonsprogram tyder på at de to kildene ikke dekker det samme.
+endblock
+tabulate deltok arb if gruppe == '1', rowpct
+
+textblock
+## Andre flyktninger 18–55 år ved ankomst: arbeidsstatus november 2024, i og utenfor introregisteret
+endblock
+tabulate deltok arb if gruppe == '2', rowpct
+
+textblock
+## Ukrainere 18–55 år ved ankomst: status 1.1.2026, i og utenfor introregisteret
+Prosent per rad. Viser hvor mange som har utvandret.
+endblock
+tabulate deltok stat2026 if gruppe == '1', rowpct missing
+
+textblock
+## Andre flyktninger 18–55 år ved ankomst: status 1.1.2026, i og utenfor introregisteret
+endblock
+tabulate deltok stat2026 if gruppe == '2', rowpct missing

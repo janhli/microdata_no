@@ -1,0 +1,1574 @@
+// =====================================================================
+// Sekundærflytting blant flyktninger – FØRSTE FORSØK (Akershus)
+//
+// Akershus omfatter her også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+// Flytting mellom Gran og resten av Akershus regnes derfor som flytting innad i Akershus.
+//
+// Utforskende kjøring. Målet er å se hvordan tallene ser ut før analysen gjøres mer komplisert.
+//
+// Populasjon: innvandringsgrunn flukt (FLU), første oppholdsdato 1.1.2015 eller senere,
+// bosatt 1.1. minst ett av årene 2023–2026. Familiegjenforente er ikke med.
+//   1 Ukrainere, kom 24.2.2022 eller senere
+//   2 Andre flyktninger, kom 24.2.2022 eller senere
+//   3 Flyktninger, kom 2015 – 23.2.2022 (inkl. ukrainere fra før krigen)
+//
+// Flytting måles som ulik bostedskommune 1.1. i to påfølgende år. Flytting i løpet av 2023
+// = 1.1.2023 til 1.1.2024 (variabler som slutter på 2023). Korte opphold mellom to nyttår
+// fanges ikke opp, og flere flyttinger i samme år telles som én.
+//
+// Mottaksfeilen: IMDis første bosettingskommune (INTRO_FORST_BOSETTING_KOMMNR) sammenlignes med
+// folkeregisteret. Finnes bare for deltakere i introduksjonsprogrammet i 2022–2025.
+//
+// Variabler: https://microdata.no/discovery/variable/no.ssb.fdb/58/{VARIABELNAVN}
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_STATUSKODE, BEFOLKNING_INNGRUNN1, BEFOLKNING_FORSTDATO,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_KJOENN, BEFOLKNING_FOEDSELS_AAR_MND, ARBSTATUS_PERS_STATUS8,
+//   SOSHJLPZFDT_BIDB, NUDB_BU, INTRO_FORST_BOSETTING_KOMMNR
+// Laget 2026-11-05
+// =====================================================================
+
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Bosted. Starter med hele befolkningen fordi hvert ledd i recode må endre minst 10 enheter.
+//    Blant flyktninger alene ville små kommuner stoppet kjøringen.
+// ---------------------------------------------------------------------
+create-dataset flykt
+import fdb/BEFOLKNING_KJOENN as kjonn
+
+for aar in 2023 : 2026
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+end
+
+// IMDis første bosettingskommune. Siste rapporteringsår brukes først.
+for aar in 2022 : 2025
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+end
+generate forst = forst2025
+replace forst = forst2024 if sysmiss(forst)
+replace forst = forst2023 if sysmiss(forst)
+replace forst = forst2022 if sysmiss(forst)
+
+generate deltok = '1'
+replace deltok = '0' if sysmiss(forst)
+define-labels deltoktxt '0' 'Ikke i introregisteret' '1' 'I introregisteret'
+assign-labels deltok deltoktxt
+
+// 19 % av IMDi-kodene hadde numre fra før 2024 i første kjøring. Noen av dem gjelder for få personer
+// til at de kan omkodes alene (minst 10 enheter per ledd). Derfor legges IMDi-koden inn i en kopi av
+// bo2023 for hele befolkningen, slik at hvert ledd treffer nok enheter. Etter omkodingen hentes
+// IMDi-koden tilbake, bare for deltakerne.
+generate kode = bo2023
+replace kode = forst if deltok == '1'
+
+// Kommunenumre før regionreformen 1.1.2024 -> numre fra 2024. Uten dette ser alle i Viken,
+// Vestfold og Telemark og Troms og Finnmark ut som flyttere mellom 2023 og 2024.
+// Ålesund (1507) settes til 1508, så bosatte i Haram (1580 fra 2024) telles feilaktig som flyttere.
+// Reglene er kontrollert mot kommunekorrespondanser_1977-2024.csv i github.com/AnalyseABO/dimensjoner.
+recode bo2023 kode ('1507' = '1508') ('3001' = '3101') ('3002' = '3103') ('3003' = '3105') ('3004' = '3107') ('3005' = '3301') ('3006' = '3303') ('3007' = '3305') ('3011' = '3110') ('3012' = '3124') (//...
+replace forst = kode if deltok == '1'
+drop kode
+
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+keep if inngrunn == 'FLU' & forstdato >= 20150101
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025) & sysmiss(bo2026)
+keep if bosatt == 1
+
+generate gruppe = '3'
+replace gruppe = '2' if forstdato >= 20220224
+replace gruppe = '1' if forstdato >= 20220224 & landbak == '148'
+define-labels gruppetxt '1' 'Ukrainere, kom 2022+' '2' 'Andre flyktninger, kom 2022+' '3' 'Flyktninger, kom 2015-2021'
+assign-labels gruppe gruppetxt
+
+// Alder 1.1.2024
+generate alder = 2023 - int(faarmnd/100)
+generate aldgr = '4'
+replace aldgr = '1' if alder < 18
+replace aldgr = '2' if alder >= 18 & alder <= 29
+replace aldgr = '3' if alder >= 30 & alder <= 44
+replace aldgr = '5' if alder >= 67
+define-labels aldgrtxt '1' '0-17 år' '2' '18-29 år' '3' '30-44 år' '4' '45-66 år' '5' '67 år og eldre'
+assign-labels aldgr aldgrtxt
+
+// ---------------------------------------------------------------------
+// 2. Region og flyttestatus
+// ---------------------------------------------------------------------
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+define-labels regtxt '1' 'Råde' '2' 'Kongsberg' '3' 'Oslo' '4' 'Akershus' '5' 'Østfold og Buskerud ellers' '6' 'Resten av landet' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+end
+
+define-labels sttxt '0' 'Ikke i Akershus' '1' 'Flyttet ut av Akershus' '2' 'Flyttet inn til Akershus' '3' 'Flyttet innad i Akershus' '4' 'Bodde i samme kommune' '5' 'Utvandret fra Akershus' '6' 'Død eller annet' '7' 'Ny i Akershus (ikke bosatt 1.1.)'
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' 'ikke' 'Utenfor Akershus'
+
+for aar in 2023 : 2025
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+end
+
+# Sekundærflytting blant flyktninger – første forsøk
+
+Alle tall er støylagt. Flytting måles mellom 1.1. i to påfølgende år. Akershus omfatter også Gran,
+som overføres til fylket i 2028.
+
+## Kontroll: status 1.1.2026
+Viser om utvandrede er med i datasettet. Er det nesten ingen «Utvandret», mangler utvandrede i
+innvandringsvariablene, og da er tallene for utvandring for lave.
+tabulate gruppe stat2026, missing
+|                           gruppe | 1 - Bosatt | 3 - Utvandret | 5 - Død | SYSMISS |  Total |
+|----------------------------------+------------+---------------+---------+---------+--------|
+|         1 - Ukrainere, kom 2022+ |      77146 |         12081 |     292 |       - |  89515 |
+| 2 - Andre flyktninger, kom 2022+ |      17401 |           751 |      64 |       - |  18227 |
+|   3 - Flyktninger, kom 2015-2021 |      46961 |           599 |     117 |       9 |  47679 |
+|                            Total |     141500 |         13425 |     489 |      14 | 155424 |
+
+
+
+## Flyktninger etter gruppe og alder (1.1.2024)
+tabulate aldgr gruppe
+|              aldgr | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |  Total |
+|--------------------+--------------------------+----------------------------------+--------------------------------+--------|
+|        1 - 0-17 år |                    28316 |                             5777 |                          11452 |  45551 |
+|       2 - 18-29 år |                    17626 |                             3484 |                          13502 |  34595 |
+|       3 - 30-44 år |                    23664 |                             4850 |                          16781 |  45298 |
+|       4 - 45-66 år |                    16188 |                             3103 |                           5540 |  24833 |
+| 5 - 67 år og eldre |                     3720 |                             1028 |                            407 |   5144 |
+|              Total |                    89515 |                            18227 |                          47679 | 155424 |
+
+
+
+## Flytting i 2023 (1.1.2023 til 1.1.2024), etter flyktninggruppe
+«Ikke i Akershus» er med for å vise størrelsen på gruppen i hele landet.
+tabulate st2023 gruppe
+|                               st2023 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |  Total |
+|--------------------------------------+--------------------------+----------------------------------+--------------------------------+--------|
+|                  0 - Ikke i Akershus |                    84681 |                            16838 |                          41859 | 143378 |
+|           1 - Flyttet ut av Akershus |                      213 |                               22 |                            293 |    528 |
+|         2 - Flyttet inn til Akershus |                      247 |                               77 |                            536 |    863 |
+|         3 - Flyttet innad i Akershus |                       70 |                                9 |                            198 |    263 |
+|            4 - Bodde i samme kommune |                     1910 |                              529 |                           4748 |   7181 |
+|           5 - Utvandret fra Akershus |                      146 |                               12 |                             22 |    175 |
+|                  6 - Død eller annet |                       12 |                                - |                              - |      9 |
+| 7 - Ny i Akershus (ikke bosatt 1.1.) |                     2241 |                              741 |                             25 |   3013 |
+|                                Total |                    89515 |                            18227 |                          47679 | 155424 |
+
+
+
+## Flytting i 2024 (1.1.2024 til 1.1.2025), etter flyktninggruppe
+tabulate st2024 gruppe
+|                               st2024 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |  Total |
+|--------------------------------------+--------------------------+----------------------------------+--------------------------------+--------|
+|                  0 - Ikke i Akershus |                    82928 |                            16172 |                          41622 | 140724 |
+|           1 - Flyttet ut av Akershus |                      194 |                               29 |                            259 |    480 |
+|         2 - Flyttet inn til Akershus |                      778 |                              208 |                            541 |   1524 |
+|         3 - Flyttet innad i Akershus |                      111 |                               29 |                            218 |    350 |
+|            4 - Bodde i samme kommune |                     3866 |                             1281 |                           4995 |  10133 |
+|           5 - Utvandret fra Akershus |                      298 |                               22 |                             36 |    357 |
+|                  6 - Død eller annet |                       13 |                                - |                              6 |      8 |
+| 7 - Ny i Akershus (ikke bosatt 1.1.) |                     1333 |                              505 |                             16 |   1846 |
+|                                Total |                    89515 |                            18227 |                          47679 | 155424 |
+
+
+
+## Flytting i 2025 (1.1.2025 til 1.1.2026), etter flyktninggruppe
+tabulate st2025 gruppe
+|                               st2025 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |  Total |
+|--------------------------------------+--------------------------+----------------------------------+--------------------------------+--------|
+|                  0 - Ikke i Akershus |                    82505 |                            15864 |                          41426 | 139783 |
+|           1 - Flyttet ut av Akershus |                      121 |                               34 |                            279 |    443 |
+|         2 - Flyttet inn til Akershus |                      482 |                              157 |                            480 |   1128 |
+|         3 - Flyttet innad i Akershus |                       68 |                               21 |                            236 |    322 |
+|            4 - Bodde i samme kommune |                     5454 |                             1934 |                           5196 |  12577 |
+|           5 - Utvandret fra Akershus |                      418 |                               23 |                             48 |    482 |
+|                  6 - Død eller annet |                       13 |                                - |                              7 |     26 |
+| 7 - Ny i Akershus (ikke bosatt 1.1.) |                      455 |                              203 |                              7 |    660 |
+|                                Total |                    89515 |                            18227 |                          47679 | 155424 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2023
+Antall etter bosted 1.1.2023. Råde og Kongsberg vises for seg, for å se hvor mye mottakskommunene betyr.
+tabulate reg2023 gruppe if st2023 == '2'
+|                        reg2023 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 | Total |
+|--------------------------------+--------------------------+----------------------------------+--------------------------------+-------|
+|                       1 - Råde |                       26 |                                7 |                              5 |    26 |
+|                  2 - Kongsberg |                        7 |                                - |                              - |     7 |
+|                       3 - Oslo |                       37 |                                6 |                            118 |   162 |
+| 5 - Østfold og Buskerud ellers |                       42 |                               13 |                             48 |   111 |
+|           6 - Resten av landet |                      123 |                               61 |                            363 |   552 |
+|                          Total |                      253 |                               83 |                            539 |   865 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2024
+tabulate reg2024 gruppe if st2024 == '2'
+|                        reg2024 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 | Total |
+|--------------------------------+--------------------------+----------------------------------+--------------------------------+-------|
+|                       1 - Råde |                        9 |                                - |                              - |     5 |
+|                  2 - Kongsberg |                       32 |                                5 |                              8 |    43 |
+|                       3 - Oslo |                       38 |                                - |                            131 |   173 |
+| 5 - Østfold og Buskerud ellers |                      126 |                               28 |                             82 |   237 |
+|           6 - Resten av landet |                      571 |                              174 |                            322 |  1064 |
+|                          Total |                      776 |                              209 |                            536 |  1520 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2025
+tabulate reg2025 gruppe if st2025 == '2'
+|                        reg2025 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 | Total |
+|--------------------------------+--------------------------+----------------------------------+--------------------------------+-------|
+|                  2 - Kongsberg |                       11 |                                - |                              - |    16 |
+|                       3 - Oslo |                       77 |                               20 |                            155 |   245 |
+| 5 - Østfold og Buskerud ellers |                       58 |                               28 |                             70 |   152 |
+|           6 - Resten av landet |                      343 |                              108 |                            261 |   714 |
+|                          Total |                      483 |                              150 |                            490 |  1124 |
+
+
+
+## Hvor flyttet utflytterne fra Akershus? Flytting i 2024
+Antall etter bosted 1.1.2025.
+tabulate reg2025 gruppe if st2024 == '1'
+|                        reg2025 | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 | Total |
+|--------------------------------+--------------------------+----------------------------------+--------------------------------+-------|
+|                  2 - Kongsberg |                        5 |                                6 |                              - |    10 |
+|                       3 - Oslo |                       33 |                                5 |                            119 |   157 |
+| 5 - Østfold og Buskerud ellers |                       19 |                                - |                             80 |    99 |
+|           6 - Resten av landet |                      141 |                               11 |                             61 |   213 |
+|                          Total |                      192 |                               23 |                            251 |   478 |
+
+
+
+## Flytting per Akershus-kommune i 2023 (alle flyktninggrupper)
+Innflytting og nye gjelder tilflyttingskommunen, de andre radene kommunen 1.1.2023.
+tabulate kom2023 st2023 if kom2023 != 'ikke'
+|               kom2023 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | 6 - Død eller annet | 7 - Ny i Akershus (ikke bosatt 1.1.) | Total |
+|-----------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+---------------------+--------------------------------------+-------|
+|          3201 - Bærum |                         58 |                          139 |                           25 |                       944 |                         20 |                   - |                                  320 |  1489 |
+|          3203 - Asker |                         94 |                           80 |                           27 |                       891 |                         20 |                   5 |                                  310 |  1426 |
+|     3205 - Lillestrøm |                         32 |                          159 |                           40 |                      1029 |                          8 |                   - |                                  276 |  1552 |
+|   3207 - Nordre Follo |                         30 |                          115 |                            6 |                       681 |                          - |                   - |                                  225 |  1060 |
+|     3209 - Ullensaker |                         24 |                           77 |                           12 |                       534 |                         13 |                   - |                                  105 |   770 |
+|       3212 - Nesodden |                          6 |                            5 |                            6 |                       181 |                          6 |                   - |                                   57 |   266 |
+|          3214 - Frogn |                          6 |                            - |                            7 |                       200 |                          - |                   - |                                  101 |   322 |
+|         3216 - Vestby |                          7 |                           22 |                            6 |                       226 |                          - |                   - |                                  123 |   383 |
+|             3218 - Ås |                         13 |                           34 |                            5 |                       244 |                         22 |                   5 |                                  117 |   438 |
+|        3220 - Enebakk |                          - |                            - |                            - |                        43 |                          - |                   - |                                   35 |    99 |
+|      3222 - Lørenskog |                         72 |                           82 |                           44 |                       495 |                         22 |                   7 |                                  348 |  1078 |
+|       3224 - Rælingen |                         15 |                           25 |                           21 |                       263 |                         10 |                   - |                                   71 |   401 |
+| 3226 - Aurskog-Høland |                          8 |                            6 |                            6 |                       197 |                         10 |                   5 |                                   90 |   324 |
+|            3228 - Nes |                         10 |                           21 |                            - |                       179 |                          7 |                   - |                                  112 |   330 |
+|       3230 - Gjerdrum |                          - |                            5 |                            9 |                        31 |                          - |                   - |                                   41 |    86 |
+|       3232 - Nittedal |                        102 |                           22 |                           13 |                       260 |                         11 |                   - |                                  116 |   525 |
+|         3234 - Lunner |                         11 |                            8 |                            5 |                       159 |                          - |                   - |                                   61 |   251 |
+|       3236 - Jevnaker |                          - |                            - |                            - |                       139 |                          8 |                   - |                                   64 |   209 |
+|      3238 - Nannestad |                          - |                           10 |                            8 |                        98 |                          7 |                   6 |                                   84 |   216 |
+|       3240 - Eidsvoll |                          9 |                           18 |                            9 |                       210 |                          8 |                   - |                                  130 |   391 |
+|         3242 - Hurdal |                          - |                            - |                            6 |                        15 |                          - |                   - |                                  110 |   141 |
+|           3446 - Gran |                         13 |                           10 |                            9 |                       147 |                          5 |                   - |                                  106 |   311 |
+|                 Total |                        528 |                          864 |                          267 |                      7186 |                        173 |                  13 |                                 3015 | 12050 |
+
+
+
+## Flytting per Akershus-kommune i 2024 (alle flyktninggrupper)
+tabulate kom2024 st2024 if kom2024 != 'ikke'
+|               kom2024 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | 6 - Død eller annet | 7 - Ny i Akershus (ikke bosatt 1.1.) | Total |
+|-----------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+---------------------+--------------------------------------+-------|
+|          3201 - Bærum |                         42 |                          195 |                           32 |                      1324 |                         24 |                   - |                                  249 |  1856 |
+|          3203 - Asker |                         42 |                          143 |                           30 |                      1189 |                         41 |                   - |                                  166 |  1613 |
+|     3205 - Lillestrøm |                         60 |                          246 |                           51 |                      1368 |                         25 |                   5 |                                  165 |  1906 |
+|   3207 - Nordre Follo |                         30 |                          165 |                           13 |                       949 |                         29 |                   - |                                  157 |  1354 |
+|     3209 - Ullensaker |                         17 |                          136 |                           31 |                       671 |                         24 |                   - |                                   73 |   952 |
+|       3212 - Nesodden |                         10 |                           14 |                            - |                       229 |                         12 |                   - |                                   50 |   310 |
+|          3214 - Frogn |                          - |                           21 |                            9 |                       309 |                          - |                   - |                                   88 |   429 |
+|         3216 - Vestby |                         15 |                           60 |                            9 |                       337 |                         12 |                   5 |                                   86 |   533 |
+|             3218 - Ås |                         15 |                           51 |                           19 |                       356 |                         27 |                   - |                                   55 |   508 |
+|        3220 - Enebakk |                          - |                            9 |                            - |                        91 |                          - |                   - |                                   47 |   156 |
+|      3222 - Lørenskog |                        105 |                          139 |                           57 |                       740 |                         47 |                   5 |                                   80 |  1177 |
+|       3224 - Rælingen |                         16 |                           52 |                           31 |                       325 |                          8 |                   - |                                   38 |   470 |
+| 3226 - Aurskog-Høland |                          6 |                           23 |                            7 |                       285 |                         11 |                   - |                                   53 |   373 |
+|            3228 - Nes |                          7 |                           46 |                            - |                       298 |                         11 |                   - |                                   88 |   444 |
+|       3230 - Gjerdrum |                          - |                            - |                            - |                        64 |                          8 |                   - |                                   48 |   118 |
+|       3232 - Nittedal |                         23 |                           52 |                           16 |                       343 |                         26 |                   - |                                   27 |   495 |
+|         3234 - Lunner |                          6 |                           39 |                           12 |                       204 |                          7 |                   - |                                   38 |   297 |
+|       3236 - Jevnaker |                          9 |                           33 |                            - |                       193 |                          5 |                   - |                                   26 |   262 |
+|      3238 - Nannestad |                          - |                           15 |                            9 |                       184 |                         20 |                   - |                                   57 |   283 |
+|       3240 - Eidsvoll |                          5 |                           41 |                            7 |                       354 |                          6 |                   - |                                  137 |   569 |
+|         3242 - Hurdal |                         46 |                            7 |                           18 |                        52 |                         14 |                   - |                                   35 |   172 |
+|           3446 - Gran |                          7 |                           39 |                            6 |                       274 |                          - |                   - |                                   82 |   400 |
+|                 Total |                        471 |                         1525 |                          353 |                     10130 |                        356 |                  14 |                                 1846 | 14696 |
+
+
+
+## Flytting per Akershus-kommune i 2025 (alle flyktninggrupper)
+tabulate kom2025 st2025 if kom2025 != 'ikke'
+|               kom2025 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | 6 - Død eller annet | 7 - Ny i Akershus (ikke bosatt 1.1.) | Total |
+|-----------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+---------------------+--------------------------------------+-------|
+|          3201 - Bærum |                         60 |                          146 |                           32 |                      1671 |                         33 |                   - |                                   60 |  2004 |
+|          3203 - Asker |                         51 |                          109 |                           21 |                      1404 |                         36 |                   - |                                   71 |  1700 |
+|     3205 - Lillestrøm |                         72 |                          170 |                           51 |                      1677 |                         63 |                   - |                                   55 |  2076 |
+|   3207 - Nordre Follo |                         57 |                          107 |                           26 |                      1184 |                         25 |                   6 |                                   41 |  1440 |
+|     3209 - Ullensaker |                         27 |                           72 |                           30 |                       804 |                         27 |                   - |                                   27 |   984 |
+|       3212 - Nesodden |                          5 |                           21 |                           10 |                       271 |                         12 |                   6 |                                   25 |   336 |
+|          3214 - Frogn |                          5 |                           15 |                            6 |                       398 |                         17 |                   - |                                   27 |   476 |
+|         3216 - Vestby |                         15 |                           26 |                           13 |                       455 |                         34 |                   - |                                   33 |   563 |
+|             3218 - Ås |                         16 |                           38 |                           13 |                       421 |                          7 |                   - |                                   24 |   523 |
+|        3220 - Enebakk |                          - |                           25 |                            9 |                       132 |                          9 |                   - |                                   24 |   203 |
+|      3222 - Lørenskog |                         40 |                          126 |                           31 |                       889 |                         44 |                   - |                                   44 |  1168 |
+|       3224 - Rælingen |                          5 |                           48 |                           25 |                       401 |                          8 |                   - |                                   22 |   510 |
+| 3226 - Aurskog-Høland |                          - |                           19 |                            6 |                       328 |                         24 |                   - |                                   16 |   408 |
+|            3228 - Nes |                          8 |                           32 |                           17 |                       384 |                         34 |                   6 |                                   36 |   494 |
+|       3230 - Gjerdrum |                          - |                            5 |                            - |                       106 |                          5 |                   - |                                   14 |   126 |
+|       3232 - Nittedal |                         16 |                           51 |                            6 |                       380 |                         28 |                   - |                                   28 |   522 |
+|         3234 - Lunner |                         11 |                           17 |                            7 |                       252 |                         12 |                   6 |                                   20 |   323 |
+|       3236 - Jevnaker |                          5 |                           10 |                            - |                       231 |                          9 |                   - |                                   19 |   272 |
+|      3238 - Nannestad |                          9 |                           16 |                           10 |                       244 |                         18 |                   - |                                    6 |   302 |
+|       3240 - Eidsvoll |                         13 |                           51 |                            8 |                       487 |                         32 |                   - |                                   13 |   606 |
+|         3242 - Hurdal |                          - |                           17 |                            - |                        87 |                          9 |                   - |                                   19 |   135 |
+|           3446 - Gran |                         12 |                           14 |                            7 |                       361 |                         16 |                   - |                                   23 |   441 |
+|                 Total |                        446 |                         1127 |                          325 |                     12586 |                        488 |                  20 |                                  654 | 15637 |
+
+
+
+// ---------------------------------------------------------------------
+// 3. Hvilke kommuner mister mange? Viser hvor mottaksfeilen slår ut. Flyktninger som kom 2022+.
+// ---------------------------------------------------------------------
+clone-dataset flykt komdata
+use komdata
+keep if inlist(gruppe, '1', '2')
+keep if ak2023 != '9' & ak2024 != '9'
+generate flyttet = 1
+replace flyttet = 0 if bo2023 == bo2024
+
+## Andel som flyttet i 2023, etter kommune 1.1.2023 (flyktninger som kom 2022+)
+Gj.snitt = andel som bodde i en annen kommune 1.1.2024. Frekvens = bosatte begge datoer.
+Kommuner med både mange bosatte og høy andel er kandidater til å være mottakskommuner.
+tabulate bo2023, summarize(flyttet) mean freq
+|                            bo2023 | Statistikk |                Total |
+|-----------------------------------+------------+----------------------|
+|                       0301 - Oslo |   Gj.snitt |  0.07649442755825735 |
+|                       0301 - Oslo |   Frekvens |                 1972 |
+|                  1101 - Eigersund |   Gj.snitt | 0.015384615384615385 |
+|                  1101 - Eigersund |   Frekvens |                  128 |
+|                  1103 - Stavanger |   Gj.snitt |   0.1164021164021164 |
+|                  1103 - Stavanger |   Frekvens |                  755 |
+|                  1106 - Haugesund |   Gj.snitt | 0.038461538461538464 |
+|                  1106 - Haugesund |   Frekvens |                  286 |
+|                    1108 - Sandnes |   Gj.snitt |  0.10617283950617284 |
+|                    1108 - Sandnes |   Frekvens |                  409 |
+|                    1111 - Sokndal |   Gj.snitt |                    0 |
+|                    1111 - Sokndal |   Frekvens |                   36 |
+|                       1112 - Lund |   Gj.snitt |                    0 |
+|                       1112 - Lund |   Frekvens |                   43 |
+|                  1114 - Bjerkreim |   Gj.snitt |                    0 |
+|                  1114 - Bjerkreim |   Frekvens |                   54 |
+|                         1119 - Hå |   Gj.snitt |   0.5016835016835017 |
+|                         1119 - Hå |   Frekvens |                  301 |
+|                      1120 - Klepp |   Gj.snitt | 0.014598540145985401 |
+|                      1120 - Klepp |   Frekvens |                  141 |
+|                       1121 - Time |   Gj.snitt |            0.0234375 |
+|                       1121 - Time |   Frekvens |                  128 |
+|                    1122 - Gjesdal |   Gj.snitt |  0.00980392156862745 |
+|                    1122 - Gjesdal |   Frekvens |                  103 |
+|                       1124 - Sola |   Gj.snitt |   0.5098814229249012 |
+|                       1124 - Sola |   Frekvens |                  253 |
+|                  1127 - Randaberg |   Gj.snitt | 0.022556390977443608 |
+|                  1127 - Randaberg |   Frekvens |                  130 |
+|                     1130 - Strand |   Gj.snitt |                    0 |
+|                     1130 - Strand |   Frekvens |                   98 |
+|                 1133 - Hjelmeland |   Gj.snitt |  0.02040816326530612 |
+|                 1133 - Hjelmeland |   Frekvens |                   49 |
+|                     1134 - Suldal |   Gj.snitt | 0.028169014084507043 |
+|                     1134 - Suldal |   Frekvens |                   74 |
+|                      1135 - Sauda |   Gj.snitt |                    0 |
+|                      1135 - Sauda |   Frekvens |                   58 |
+|                    1144 - Kvitsøy |   Gj.snitt |                    0 |
+|                    1144 - Kvitsøy |   Frekvens |                    9 |
+|                       1145 - Bokn |   Gj.snitt |                    0 |
+|                       1145 - Bokn |   Frekvens |                   13 |
+|                     1146 - Tysvær |   Gj.snitt |                    0 |
+|                     1146 - Tysvær |   Frekvens |                  114 |
+|                     1149 - Karmøy |   Gj.snitt |                    0 |
+|                     1149 - Karmøy |   Frekvens |                  195 |
+|                     1151 - Utsira |   Gj.snitt |                    0 |
+|                     1151 - Utsira |   Frekvens |                   15 |
+|                 1160 - Vindafjord |   Gj.snitt |                    0 |
+|                 1160 - Vindafjord |   Frekvens |                   55 |
+|               1505 - Kristiansund |   Gj.snitt |  0.02054794520547945 |
+|               1505 - Kristiansund |   Frekvens |                  151 |
+|                      1506 - Molde |   Gj.snitt |   0.0231023102310231 |
+|                      1506 - Molde |   Frekvens |                  301 |
+|                              1508 |   Gj.snitt |  0.07936507936507936 |
+|                              1508 |   Frekvens |                  188 |
+|                   1511 - Vanylven |   Gj.snitt |                    0 |
+|                   1511 - Vanylven |   Frekvens |                   11 |
+|                      1514 - Sande |   Gj.snitt |               0.0625 |
+|                      1514 - Sande |   Frekvens |                   33 |
+|    1515 - Herøy (Møre og Romsdal) |   Gj.snitt |                    0 |
+|    1515 - Herøy (Møre og Romsdal) |   Frekvens |                   51 |
+|                    1516 - Ulstein |   Gj.snitt |  0.39215686274509803 |
+|                    1516 - Ulstein |   Frekvens |                  208 |
+|                     1517 - Hareid |   Gj.snitt |  0.05660377358490566 |
+|                     1517 - Hareid |   Frekvens |                   55 |
+|                      1520 - Ørsta |   Gj.snitt |               0.0125 |
+|                      1520 - Ørsta |   Frekvens |                   83 |
+|                    1525 - Stranda |   Gj.snitt |                  0.2 |
+|                    1525 - Stranda |   Frekvens |                   13 |
+|                  1528 - Sykkylven |   Gj.snitt |  0.04411764705882353 |
+|                  1528 - Sykkylven |   Frekvens |                   70 |
+|                       1531 - Sula |   Gj.snitt |                    0 |
+|                       1531 - Sula |   Frekvens |                   43 |
+|                      1532 - Giske |   Gj.snitt |                    0 |
+|                      1532 - Giske |   Frekvens |                   47 |
+|                    1535 - Vestnes |   Gj.snitt | 0.034482758620689655 |
+|                    1535 - Vestnes |   Frekvens |                  119 |
+|                      1539 - Rauma |   Gj.snitt |                 0.12 |
+|                      1539 - Rauma |   Frekvens |                   50 |
+|                      1547 - Aukra |   Gj.snitt |  0.11904761904761904 |
+|                      1547 - Aukra |   Frekvens |                   88 |
+|                     1554 - Averøy |   Gj.snitt |                    0 |
+|                     1554 - Averøy |   Frekvens |                   68 |
+|                    1557 - Gjemnes |   Gj.snitt |                    0 |
+|                    1557 - Gjemnes |   Frekvens |                   19 |
+|                   1560 - Tingvoll |   Gj.snitt |  0.49333333333333335 |
+|                   1560 - Tingvoll |   Frekvens |                   78 |
+|                    1563 - Sunndal |   Gj.snitt |                 0.32 |
+|                    1563 - Sunndal |   Frekvens |                  222 |
+|                   1566 - Surnadal |   Gj.snitt |                    0 |
+|                   1566 - Surnadal |   Frekvens |                   65 |
+|                      1573 - Smøla |   Gj.snitt |  0.11428571428571428 |
+|                      1573 - Smøla |   Frekvens |                   35 |
+|                       1576 - Aure |   Gj.snitt |  0.21212121212121213 |
+|                       1576 - Aure |   Frekvens |                   36 |
+|                      1577 - Volda |   Gj.snitt | 0.018867924528301886 |
+|                      1577 - Volda |   Frekvens |                  105 |
+|                      1578 - Fjord |   Gj.snitt |                    0 |
+|                      1578 - Fjord |   Frekvens |                   15 |
+|                 1579 - Hustadvika |   Gj.snitt |   0.1346153846153846 |
+|                 1579 - Hustadvika |   Frekvens |                  107 |
+|                       1804 - Bodø |   Gj.snitt |   0.3785310734463277 |
+|                       1804 - Bodø |   Frekvens |                  533 |
+|                     1806 - Narvik |   Gj.snitt |               0.0875 |
+|                     1806 - Narvik |   Frekvens |                  160 |
+|                     1811 - Bindal |   Gj.snitt |                    0 |
+|                     1811 - Bindal |   Frekvens |                   11 |
+|                      1812 - Sømna |   Gj.snitt |  0.14285714285714285 |
+|                      1812 - Sømna |   Frekvens |                   32 |
+|                    1813 - Brønnøy |   Gj.snitt | 0.028985507246376812 |
+|                    1813 - Brønnøy |   Frekvens |                   64 |
+|                       1815 - Vega |   Gj.snitt |                    0 |
+|                       1815 - Vega |   Frekvens |                   28 |
+|                  1816 - Vevelstad |   Gj.snitt |                    - |
+|                  1816 - Vevelstad |   Frekvens |                    9 |
+|           1818 - Herøy (Nordland) |   Gj.snitt |  0.07142857142857142 |
+|           1818 - Herøy (Nordland) |   Frekvens |                   33 |
+|                  1820 - Alstahaug |   Gj.snitt |  0.01282051282051282 |
+|                  1820 - Alstahaug |   Frekvens |                   77 |
+|                  1822 - Leirfjord |   Gj.snitt |                    0 |
+|                  1822 - Leirfjord |   Frekvens |                   56 |
+|                      1824 - Vefsn |   Gj.snitt | 0.010101010101010102 |
+|                      1824 - Vefsn |   Frekvens |                  103 |
+|                      1825 - Grane |   Gj.snitt |                    0 |
+|                      1825 - Grane |   Frekvens |                   19 |
+|    1826 - Aarborte - Hattfjelldal |   Gj.snitt |                    0 |
+|    1826 - Aarborte - Hattfjelldal |   Frekvens |                   11 |
+|                      1827 - Dønna |   Gj.snitt |                    0 |
+|                      1827 - Dønna |   Frekvens |                   41 |
+|                      1828 - Nesna |   Gj.snitt |   0.5609756097560976 |
+|                      1828 - Nesna |   Frekvens |                   77 |
+|                     1832 - Hemnes |   Gj.snitt | 0.022727272727272728 |
+|                     1832 - Hemnes |   Frekvens |                   48 |
+|                       1833 - Rana |   Gj.snitt |  0.08641975308641975 |
+|                       1833 - Rana |   Frekvens |                   83 |
+|                      1834 - Lurøy |   Gj.snitt |                    - |
+|                      1834 - Lurøy |   Frekvens |                    9 |
+|                      1835 - Træna |   Gj.snitt |                    - |
+|                      1835 - Træna |   Frekvens |                    5 |
+|                      1836 - Rødøy |   Gj.snitt |                    0 |
+|                      1836 - Rødøy |   Frekvens |                   10 |
+|                      1837 - Meløy |   Gj.snitt |  0.04477611940298507 |
+|                      1837 - Meløy |   Frekvens |                   71 |
+|                  1838 - Gildeskål |   Gj.snitt |  0.09433962264150944 |
+|                  1838 - Gildeskål |   Frekvens |                   57 |
+|                     1839 - Beiarn |   Gj.snitt |                    0 |
+|                     1839 - Beiarn |   Frekvens |                   41 |
+|                    1840 - Saltdal |   Gj.snitt |                    0 |
+|                    1840 - Saltdal |   Frekvens |                   22 |
+|           1841 - Fauske - Fuossko |   Gj.snitt |                    0 |
+|           1841 - Fauske - Fuossko |   Frekvens |                   40 |
+|                    1845 - Sørfold |   Gj.snitt |                    0 |
+|                    1845 - Sørfold |   Frekvens |                   18 |
+|                    1848 - Steigen |   Gj.snitt | 0.022727272727272728 |
+|                    1848 - Steigen |   Frekvens |                   49 |
+|                   1851 - Lødingen |   Gj.snitt |                0.625 |
+|                   1851 - Lødingen |   Frekvens |                   61 |
+|                     1853 - Evenes |   Gj.snitt |                    0 |
+|                     1853 - Evenes |   Frekvens |                   18 |
+|                       1856 - Røst |   Gj.snitt |                    0 |
+|                       1856 - Røst |   Frekvens |                    6 |
+|                      1857 - Værøy |   Gj.snitt |                    0 |
+|                      1857 - Værøy |   Frekvens |                   10 |
+|                   1859 - Flakstad |   Gj.snitt |  0.26666666666666666 |
+|                   1859 - Flakstad |   Frekvens |                   20 |
+|                  1860 - Vestvågøy |   Gj.snitt |                    0 |
+|                  1860 - Vestvågøy |   Frekvens |                  101 |
+|                      1865 - Vågan |   Gj.snitt |  0.04918032786885246 |
+|                      1865 - Vågan |   Frekvens |                   64 |
+|                     1866 - Hadsel |   Gj.snitt |                 0.36 |
+|                     1866 - Hadsel |   Frekvens |                   78 |
+|                         1867 - Bø |   Gj.snitt | 0.047619047619047616 |
+|                         1867 - Bø |   Frekvens |                   21 |
+|                     1868 - Øksnes |   Gj.snitt |                    0 |
+|                     1868 - Øksnes |   Frekvens |                   34 |
+|          1870 - Sortland - Suortá |   Gj.snitt | 0.060109289617486336 |
+|          1870 - Sortland - Suortá |   Frekvens |                  187 |
+|                      1871 - Andøy |   Gj.snitt |               0.0125 |
+|                      1871 - Andøy |   Frekvens |                   84 |
+|           1875 - Hábmer - Hamarøy |   Gj.snitt |                    0 |
+|           1875 - Hábmer - Hamarøy |   Frekvens |                   45 |
+|                              3101 |   Gj.snitt |                    0 |
+|                              3101 |   Frekvens |                   86 |
+|                              3103 |   Gj.snitt |  0.02304147465437788 |
+|                              3103 |   Frekvens |                  221 |
+|                              3105 |   Gj.snitt |  0.06417112299465241 |
+|                              3105 |   Frekvens |                  187 |
+|                              3107 |   Gj.snitt |  0.01951219512195122 |
+|                              3107 |   Frekvens |                  208 |
+|                              3110 |   Gj.snitt |  0.05555555555555555 |
+|                              3110 |   Frekvens |                   21 |
+|                              3112 |   Gj.snitt |   0.8901098901098901 |
+|                              3112 |   Frekvens |                  550 |
+|                              3114 |   Gj.snitt |   0.6857142857142857 |
+|                              3114 |   Frekvens |                   69 |
+|                              3116 |   Gj.snitt |  0.13636363636363635 |
+|                              3116 |   Frekvens |                   22 |
+|                              3118 |   Gj.snitt |   0.3441295546558704 |
+|                              3118 |   Frekvens |                  250 |
+|                              3120 |   Gj.snitt |  0.06818181818181818 |
+|                              3120 |   Frekvens |                   43 |
+|                              3122 |   Gj.snitt |  0.07142857142857142 |
+|                              3122 |   Frekvens |                   19 |
+|                              3124 |   Gj.snitt |                    0 |
+|                              3124 |   Frekvens |                   14 |
+|                              3201 |   Gj.snitt |  0.00904977375565611 |
+|                              3201 |   Frekvens |                  224 |
+|                              3203 |   Gj.snitt |  0.17295597484276728 |
+|                              3203 |   Frekvens |                  320 |
+|                              3205 |   Gj.snitt | 0.031746031746031744 |
+|                              3205 |   Frekvens |                  251 |
+|                              3207 |   Gj.snitt | 0.012048192771084338 |
+|                              3207 |   Frekvens |                  252 |
+|                              3209 |   Gj.snitt |  0.08040201005025126 |
+|                              3209 |   Frekvens |                  195 |
+|                              3212 |   Gj.snitt |                    0 |
+|                              3212 |   Frekvens |                   75 |
+|                              3214 |   Gj.snitt |                    0 |
+|                              3214 |   Frekvens |                   98 |
+|                              3216 |   Gj.snitt | 0.030303030303030304 |
+|                              3216 |   Frekvens |                  103 |
+|                              3218 |   Gj.snitt | 0.009708737864077669 |
+|                              3218 |   Frekvens |                   98 |
+|                              3220 |   Gj.snitt | 0.037037037037037035 |
+|                              3220 |   Frekvens |                   25 |
+|                              3222 |   Gj.snitt |   0.3074074074074074 |
+|                              3222 |   Frekvens |                  267 |
+|                              3224 |   Gj.snitt | 0.024390243902439025 |
+|                              3224 |   Frekvens |                   79 |
+|                              3226 |   Gj.snitt |  0.05263157894736842 |
+|                              3226 |   Frekvens |                  110 |
+|                              3228 |   Gj.snitt | 0.013513513513513514 |
+|                              3228 |   Frekvens |                   73 |
+|                              3230 |   Gj.snitt |                    0 |
+|                              3230 |   Frekvens |                   18 |
+|                              3232 |   Gj.snitt |   0.4911504424778761 |
+|                              3232 |   Frekvens |                  225 |
+|                              3234 |   Gj.snitt | 0.018518518518518517 |
+|                              3234 |   Frekvens |                   55 |
+|                              3236 |   Gj.snitt |                    0 |
+|                              3236 |   Frekvens |                   54 |
+|                              3238 |   Gj.snitt | 0.045454545454545456 |
+|                              3238 |   Frekvens |                   44 |
+|                              3240 |   Gj.snitt |   0.1111111111111111 |
+|                              3240 |   Frekvens |                  113 |
+|                              3242 |   Gj.snitt |  0.07692307692307693 |
+|                              3242 |   Frekvens |                   16 |
+|                              3301 |   Gj.snitt |  0.12112676056338029 |
+|                              3301 |   Frekvens |                  352 |
+|                              3303 |   Gj.snitt |   0.7483870967741936 |
+|                              3303 |   Frekvens |                  618 |
+|                              3305 |   Gj.snitt |   0.5118110236220472 |
+|                              3305 |   Frekvens |                  257 |
+|                              3310 |   Gj.snitt |                    0 |
+|                              3310 |   Frekvens |                   27 |
+|                              3312 |   Gj.snitt |   0.2876712328767123 |
+|                              3312 |   Frekvens |                  220 |
+|                              3314 |   Gj.snitt |  0.00641025641025641 |
+|                              3314 |   Frekvens |                  152 |
+|                              3316 |   Gj.snitt |  0.39622641509433965 |
+|                              3316 |   Frekvens |                  156 |
+|                              3318 |   Gj.snitt |                    0 |
+|                              3318 |   Frekvens |                   11 |
+|                              3320 |   Gj.snitt |  0.07692307692307693 |
+|                              3320 |   Frekvens |                    9 |
+|                              3322 |   Gj.snitt |                    0 |
+|                              3322 |   Frekvens |                   20 |
+|                              3324 |   Gj.snitt |                    0 |
+|                              3324 |   Frekvens |                   38 |
+|                              3326 |   Gj.snitt |  0.10526315789473684 |
+|                              3326 |   Frekvens |                   15 |
+|                              3328 |   Gj.snitt |   0.6395348837209303 |
+|                              3328 |   Frekvens |                  176 |
+|                              3330 |   Gj.snitt |  0.14285714285714285 |
+|                              3330 |   Frekvens |                   45 |
+|                              3332 |   Gj.snitt |                    0 |
+|                              3332 |   Frekvens |                   27 |
+|                              3334 |   Gj.snitt |  0.14285714285714285 |
+|                              3334 |   Frekvens |                   37 |
+|                              3336 |   Gj.snitt |                    0 |
+|                              3336 |   Frekvens |                   29 |
+|                              3338 |   Gj.snitt | 0.021739130434782608 |
+|                              3338 |   Frekvens |                   90 |
+|                3401 - Kongsvinger |   Gj.snitt |   0.2803738317757009 |
+|                3401 - Kongsvinger |   Frekvens |                  111 |
+|                      3403 - Hamar |   Gj.snitt | 0.014492753623188406 |
+|                      3403 - Hamar |   Frekvens |                  135 |
+|                3405 - Lillehammer |   Gj.snitt | 0.007936507936507936 |
+|                3405 - Lillehammer |   Frekvens |                  122 |
+|                     3407 - Gjøvik |   Gj.snitt | 0.014492753623188406 |
+|                     3407 - Gjøvik |   Frekvens |                  138 |
+|                  3411 - Ringsaker |   Gj.snitt |  0.26285714285714284 |
+|                  3411 - Ringsaker |   Frekvens |                  172 |
+|                      3412 - Løten |   Gj.snitt |                    0 |
+|                      3412 - Løten |   Frekvens |                   52 |
+|                     3413 - Stange |   Gj.snitt | 0.006535947712418301 |
+|                     3413 - Stange |   Frekvens |                  153 |
+|                  3414 - Nord-Odal |   Gj.snitt |                    0 |
+|                  3414 - Nord-Odal |   Frekvens |                   14 |
+|                   3415 - Sør-Odal |   Gj.snitt |                    0 |
+|                   3415 - Sør-Odal |   Frekvens |                   65 |
+|                    3416 - Eidskog |   Gj.snitt |  0.03333333333333333 |
+|                    3416 - Eidskog |   Frekvens |                   35 |
+|                       3417 - Grue |   Gj.snitt |   0.3103448275862069 |
+|                       3417 - Grue |   Frekvens |                   34 |
+|                      3418 - Åsnes |   Gj.snitt |   0.5135135135135135 |
+|                      3418 - Åsnes |   Frekvens |                   78 |
+|          3419 - Våler (Innlandet) |   Gj.snitt |  0.10526315789473684 |
+|          3419 - Våler (Innlandet) |   Frekvens |                   35 |
+|                    3420 - Elverum |   Gj.snitt | 0.021739130434782608 |
+|                    3420 - Elverum |   Frekvens |                   88 |
+|                     3421 - Trysil |   Gj.snitt |  0.08888888888888889 |
+|                     3421 - Trysil |   Frekvens |                   50 |
+|                       3422 - Åmot |   Gj.snitt |                    0 |
+|                       3422 - Åmot |   Frekvens |                   36 |
+|                3423 - Stor-Elvdal |   Gj.snitt |   0.1111111111111111 |
+|                3423 - Stor-Elvdal |   Frekvens |                    9 |
+|                   3424 - Rendalen |   Gj.snitt | 0.023809523809523808 |
+|                   3424 - Rendalen |   Frekvens |                   37 |
+|                   3425 - Engerdal |   Gj.snitt |   0.8846153846153846 |
+|                   3425 - Engerdal |   Frekvens |                  109 |
+|                      3426 - Tolga |   Gj.snitt |  0.08571428571428572 |
+|                      3426 - Tolga |   Frekvens |                   35 |
+|                     3427 - Tynset |   Gj.snitt |                    0 |
+|                     3427 - Tynset |   Frekvens |                   77 |
+|                     3428 - Alvdal |   Gj.snitt |  0.01818181818181818 |
+|                     3428 - Alvdal |   Frekvens |                   58 |
+|                    3429 - Folldal |   Gj.snitt |                    0 |
+|                    3429 - Folldal |   Frekvens |                   21 |
+|                         3430 - Os |   Gj.snitt |                 0.15 |
+|                         3430 - Os |   Frekvens |                   18 |
+|                      3431 - Dovre |   Gj.snitt |  0.23076923076923078 |
+|                      3431 - Dovre |   Frekvens |                   17 |
+|                      3432 - Lesja |   Gj.snitt |                    0 |
+|                      3432 - Lesja |   Frekvens |                   16 |
+|                      3433 - Skjåk |   Gj.snitt |                    0 |
+|                      3433 - Skjåk |   Frekvens |                   13 |
+|                        3434 - Lom |   Gj.snitt |                    0 |
+|                        3434 - Lom |   Frekvens |                   15 |
+|                       3435 - Vågå |   Gj.snitt |                    0 |
+|                       3435 - Vågå |   Frekvens |                   26 |
+|                  3436 - Nord-Fron |   Gj.snitt |   0.2676056338028169 |
+|                  3436 - Nord-Fron |   Frekvens |                   74 |
+|                        3437 - Sel |   Gj.snitt |   0.3064516129032258 |
+|                        3437 - Sel |   Frekvens |                   66 |
+|                   3438 - Sør-Fron |   Gj.snitt |   0.7745664739884393 |
+|                   3438 - Sør-Fron |   Frekvens |                  176 |
+|                    3439 - Ringebu |   Gj.snitt |                    0 |
+|                    3439 - Ringebu |   Frekvens |                   50 |
+|                       3440 - Øyer |   Gj.snitt |  0.34831460674157305 |
+|                       3440 - Øyer |   Frekvens |                   88 |
+|                    3441 - Gausdal |   Gj.snitt |                    0 |
+|                    3441 - Gausdal |   Frekvens |                   15 |
+|                3442 - Østre Toten |   Gj.snitt |  0.31313131313131315 |
+|                3442 - Østre Toten |   Frekvens |                   98 |
+|               3443 - Vestre Toten |   Gj.snitt |                 0.04 |
+|               3443 - Vestre Toten |   Frekvens |                   75 |
+|                       3446 - Gran |   Gj.snitt |                    0 |
+|                       3446 - Gran |   Frekvens |                   50 |
+|                3447 - Søndre Land |   Gj.snitt |  0.01694915254237288 |
+|                3447 - Søndre Land |   Frekvens |                   54 |
+|                3448 - Nordre Land |   Gj.snitt |   0.2682926829268293 |
+|                3448 - Nordre Land |   Frekvens |                   41 |
+|                    3450 - Etnedal |   Gj.snitt |                    0 |
+|                    3450 - Etnedal |   Frekvens |                   17 |
+|                3451 - Nord-Aurdal |   Gj.snitt | 0.023809523809523808 |
+|                3451 - Nord-Aurdal |   Frekvens |                   38 |
+|              3452 - Vestre Slidre |   Gj.snitt |                    0 |
+|              3452 - Vestre Slidre |   Frekvens |                   15 |
+|              3453 - Øystre Slidre |   Gj.snitt |   0.0975609756097561 |
+|              3453 - Øystre Slidre |   Frekvens |                   43 |
+|                       3454 - Vang |   Gj.snitt |   0.7936507936507936 |
+|                       3454 - Vang |   Frekvens |                   66 |
+|                              3901 |   Gj.snitt |                    0 |
+|                              3901 |   Frekvens |                  100 |
+|                              3903 |   Gj.snitt |  0.10126582278481013 |
+|                              3903 |   Frekvens |                   79 |
+|                              3905 |   Gj.snitt | 0.030612244897959183 |
+|                              3905 |   Frekvens |                  192 |
+|                              3907 |   Gj.snitt | 0.017857142857142856 |
+|                              3907 |   Frekvens |                  229 |
+|                              3909 |   Gj.snitt |  0.16265060240963855 |
+|                              3909 |   Frekvens |                  169 |
+|                              3911 |   Gj.snitt |  0.03225806451612903 |
+|                              3911 |   Frekvens |                   93 |
+|                              4001 |   Gj.snitt |                0.625 |
+|                              4001 |   Frekvens |                  387 |
+|                              4003 |   Gj.snitt |  0.04895104895104895 |
+|                              4003 |   Frekvens |                  141 |
+|                              4005 |   Gj.snitt | 0.011363636363636364 |
+|                              4005 |   Frekvens |                   93 |
+|                              4010 |   Gj.snitt |                    0 |
+|                              4010 |   Frekvens |                   15 |
+|                              4012 |   Gj.snitt |  0.05333333333333334 |
+|                              4012 |   Frekvens |                   80 |
+|                              4014 |   Gj.snitt |  0.05405405405405406 |
+|                              4014 |   Frekvens |                   77 |
+|                              4016 |   Gj.snitt |  0.10256410256410256 |
+|                              4016 |   Frekvens |                   36 |
+|                              4018 |   Gj.snitt |   0.2153846153846154 |
+|                              4018 |   Frekvens |                   62 |
+|                              4020 |   Gj.snitt |  0.06097560975609756 |
+|                              4020 |   Frekvens |                   82 |
+|                              4022 |   Gj.snitt |                    0 |
+|                              4022 |   Frekvens |                   48 |
+|                              4024 |   Gj.snitt | 0.027777777777777776 |
+|                              4024 |   Frekvens |                   36 |
+|                              4026 |   Gj.snitt |                    0 |
+|                              4026 |   Frekvens |                   56 |
+|                              4028 |   Gj.snitt |                    0 |
+|                              4028 |   Frekvens |                   20 |
+|                              4030 |   Gj.snitt |                    0 |
+|                              4030 |   Frekvens |                   31 |
+|                              4032 |   Gj.snitt |                    0 |
+|                              4032 |   Frekvens |                   11 |
+|                              4034 |   Gj.snitt |                    0 |
+|                              4034 |   Frekvens |                   33 |
+|                              4036 |   Gj.snitt | 0.018518518518518517 |
+|                              4036 |   Frekvens |                   59 |
+|                      4201 - Risør |   Gj.snitt | 0.018867924528301886 |
+|                      4201 - Risør |   Frekvens |                   58 |
+|                   4202 - Grimstad |   Gj.snitt |                0.025 |
+|                   4202 - Grimstad |   Frekvens |                  125 |
+|                    4203 - Arendal |   Gj.snitt | 0.006578947368421052 |
+|                    4203 - Arendal |   Frekvens |                  151 |
+|               4204 - Kristiansand |   Gj.snitt |  0.19330855018587362 |
+|               4204 - Kristiansand |   Frekvens |                  535 |
+|                  4205 - Lindesnes |   Gj.snitt |  0.04608294930875576 |
+|                  4205 - Lindesnes |   Frekvens |                  214 |
+|                    4206 - Farsund |   Gj.snitt |   0.6696035242290749 |
+|                    4206 - Farsund |   Frekvens |                  222 |
+|                4207 - Flekkefjord |   Gj.snitt |  0.03636363636363636 |
+|                4207 - Flekkefjord |   Frekvens |                  170 |
+|                   4211 - Gjerstad |   Gj.snitt |  0.03571428571428571 |
+|                   4211 - Gjerstad |   Frekvens |                   29 |
+|                  4212 - Vegårshei |   Gj.snitt |                    0 |
+|                  4212 - Vegårshei |   Frekvens |                   22 |
+|                4213 - Tvedestrand |   Gj.snitt | 0.018518518518518517 |
+|                4213 - Tvedestrand |   Frekvens |                   51 |
+|                    4214 - Froland |   Gj.snitt |                    0 |
+|                    4214 - Froland |   Frekvens |                   23 |
+|                  4215 - Lillesand |   Gj.snitt | 0.047619047619047616 |
+|                  4215 - Lillesand |   Frekvens |                   89 |
+|                   4216 - Birkenes |   Gj.snitt |  0.03278688524590164 |
+|                   4216 - Birkenes |   Frekvens |                   62 |
+|                       4217 - Åmli |   Gj.snitt |                    0 |
+|                       4217 - Åmli |   Frekvens |                   17 |
+|                    4218 - Iveland |   Gj.snitt |                    0 |
+|                    4218 - Iveland |   Frekvens |                   15 |
+|            4219 - Evje og Hornnes |   Gj.snitt |   0.7746478873239436 |
+|            4219 - Evje og Hornnes |   Frekvens |                  210 |
+|                    4220 - Bygland |   Gj.snitt |                    0 |
+|                    4220 - Bygland |   Frekvens |                   14 |
+|                      4221 - Valle |   Gj.snitt |                    - |
+|                      4221 - Valle |   Frekvens |                    5 |
+|                      4222 - Bykle |   Gj.snitt |               0.0625 |
+|                      4222 - Bykle |   Frekvens |                   20 |
+|                   4223 - Vennesla |   Gj.snitt |   0.0594059405940594 |
+|                   4223 - Vennesla |   Frekvens |                  102 |
+|                     4224 - Åseral |   Gj.snitt |                    0 |
+|                     4224 - Åseral |   Frekvens |                   20 |
+|                    4225 - Lyngdal |   Gj.snitt |   0.6431535269709544 |
+|                    4225 - Lyngdal |   Frekvens |                  244 |
+|                 4226 - Hægebostad |   Gj.snitt |  0.07142857142857142 |
+|                 4226 - Hægebostad |   Frekvens |                   16 |
+|                  4227 - Kvinesdal |   Gj.snitt | 0.011235955056179775 |
+|                  4227 - Kvinesdal |   Frekvens |                   92 |
+|                     4228 - Sirdal |   Gj.snitt |                 0.08 |
+|                     4228 - Sirdal |   Frekvens |                   25 |
+|                     4601 - Bergen |   Gj.snitt |   0.2612137203166227 |
+|                     4601 - Bergen |   Frekvens |                 1138 |
+|                       4602 - Kinn |   Gj.snitt |  0.17098445595854922 |
+|                       4602 - Kinn |   Frekvens |                  192 |
+|                       4611 - Etne |   Gj.snitt |                    0 |
+|                       4611 - Etne |   Frekvens |                    9 |
+|                      4612 - Sveio |   Gj.snitt |                 0.16 |
+|                      4612 - Sveio |   Frekvens |                   21 |
+|                      4613 - Bømlo |   Gj.snitt |                    0 |
+|                      4613 - Bømlo |   Frekvens |                   90 |
+|                      4614 - Stord |   Gj.snitt |               0.1875 |
+|                      4614 - Stord |   Frekvens |                  128 |
+|                     4615 - Fitjar |   Gj.snitt | 0.047619047619047616 |
+|                     4615 - Fitjar |   Frekvens |                   17 |
+|                     4616 - Tysnes |   Gj.snitt |  0.09523809523809523 |
+|                     4616 - Tysnes |   Frekvens |                   26 |
+|                 4617 - Kvinnherad |   Gj.snitt |  0.01694915254237288 |
+|                 4617 - Kvinnherad |   Frekvens |                   64 |
+|                 4618 - Ullensvang |   Gj.snitt |   0.5076923076923077 |
+|                 4618 - Ullensvang |   Frekvens |                  321 |
+|                   4619 - Eidfjord |   Gj.snitt |                    0 |
+|                   4619 - Eidfjord |   Frekvens |                   24 |
+|                      4620 - Ulvik |   Gj.snitt |               0.4375 |
+|                      4620 - Ulvik |   Frekvens |                   20 |
+|                       4621 - Voss |   Gj.snitt |  0.03007518796992481 |
+|                       4621 - Voss |   Frekvens |                  130 |
+|                       4622 - Kvam |   Gj.snitt |   0.0273972602739726 |
+|                       4622 - Kvam |   Frekvens |                   78 |
+|                  4623 - Samnanger |   Gj.snitt |                    0 |
+|                  4623 - Samnanger |   Frekvens |                   39 |
+|              4624 - Bjørnafjorden |   Gj.snitt | 0.035211267605633804 |
+|              4624 - Bjørnafjorden |   Frekvens |                  146 |
+|                  4625 - Austevoll |   Gj.snitt |  0.02857142857142857 |
+|                  4625 - Austevoll |   Frekvens |                   31 |
+|                   4626 - Øygarden |   Gj.snitt |  0.03488372093023256 |
+|                   4626 - Øygarden |   Frekvens |                  167 |
+|                      4627 - Askøy |   Gj.snitt |                 0.04 |
+|                      4627 - Askøy |   Frekvens |                  103 |
+|                    4628 - Vaksdal |   Gj.snitt | 0.044444444444444446 |
+|                    4628 - Vaksdal |   Frekvens |                   45 |
+|                    4629 - Modalen |   Gj.snitt |                    - |
+|                    4629 - Modalen |   Frekvens |                    9 |
+|                    4630 - Osterøy |   Gj.snitt |  0.03389830508474576 |
+|                    4630 - Osterøy |   Frekvens |                   62 |
+|                      4631 - Alver |   Gj.snitt |  0.01910828025477707 |
+|                      4631 - Alver |   Frekvens |                  161 |
+|                  4632 - Austrheim |   Gj.snitt |                    0 |
+|                  4632 - Austrheim |   Frekvens |                   18 |
+|                      4633 - Fedje |   Gj.snitt |                    0 |
+|                      4633 - Fedje |   Frekvens |                   20 |
+|                 4634 - Masfjorden |   Gj.snitt | 0.041666666666666664 |
+|                 4634 - Masfjorden |   Frekvens |                   27 |
+|                      4635 - Gulen |   Gj.snitt |                    0 |
+|                      4635 - Gulen |   Frekvens |                   26 |
+|                     4636 - Solund |   Gj.snitt |  0.08333333333333333 |
+|                     4636 - Solund |   Frekvens |                    9 |
+|                  4637 - Hyllestad |   Gj.snitt |                    0 |
+|                  4637 - Hyllestad |   Frekvens |                   20 |
+|                   4638 - Høyanger |   Gj.snitt |                    0 |
+|                   4638 - Høyanger |   Frekvens |                   28 |
+|                        4639 - Vik |   Gj.snitt | 0.038461538461538464 |
+|                        4639 - Vik |   Frekvens |                   25 |
+|                    4640 - Sogndal |   Gj.snitt |                    0 |
+|                    4640 - Sogndal |   Frekvens |                   69 |
+|                    4641 - Aurland |   Gj.snitt |   0.1111111111111111 |
+|                    4641 - Aurland |   Frekvens |                   13 |
+|                     4642 - Lærdal |   Gj.snitt |                    0 |
+|                     4642 - Lærdal |   Frekvens |                   26 |
+|                      4643 - Årdal |   Gj.snitt |  0.05555555555555555 |
+|                      4643 - Årdal |   Frekvens |                   19 |
+|                     4644 - Luster |   Gj.snitt |  0.12903225806451613 |
+|                     4644 - Luster |   Frekvens |                   61 |
+|                    4645 - Askvoll |   Gj.snitt |  0.03225806451612903 |
+|                    4645 - Askvoll |   Frekvens |                   28 |
+|                     4646 - Fjaler |   Gj.snitt |                    0 |
+|                     4646 - Fjaler |   Frekvens |                   26 |
+|                  4647 - Sunnfjord |   Gj.snitt |                    0 |
+|                  4647 - Sunnfjord |   Frekvens |                   93 |
+|                  4648 - Bremanger |   Gj.snitt |                    0 |
+|                  4648 - Bremanger |   Frekvens |                   23 |
+|                       4649 - Stad |   Gj.snitt |  0.08196721311475409 |
+|                       4649 - Stad |   Frekvens |                   63 |
+|                    4650 - Gloppen |   Gj.snitt |   0.0425531914893617 |
+|                    4650 - Gloppen |   Frekvens |                   44 |
+|                      4651 - Stryn |   Gj.snitt |  0.04477611940298507 |
+|                      4651 - Stryn |   Frekvens |                   65 |
+|                  5001 - Trondheim |   Gj.snitt |  0.01948051948051948 |
+|                  5001 - Trondheim |   Frekvens |                  614 |
+|                  5006 - Steinkjer |   Gj.snitt |  0.06578947368421052 |
+|                  5006 - Steinkjer |   Frekvens |                  152 |
+| 5007 - Namsos - Nåavmesjenjaelmie |   Gj.snitt | 0.008620689655172414 |
+| 5007 - Namsos - Nåavmesjenjaelmie |   Frekvens |                  117 |
+|                      5014 - Frøya |   Gj.snitt | 0.046511627906976744 |
+|                      5014 - Frøya |   Frekvens |                   38 |
+|                       5020 - Osen |   Gj.snitt |                    - |
+|                       5020 - Osen |   Frekvens |                    6 |
+|                     5021 - Oppdal |   Gj.snitt | 0.007751937984496124 |
+|                     5021 - Oppdal |   Frekvens |                  125 |
+|                    5022 - Rennebu |   Gj.snitt |  0.02631578947368421 |
+|                    5022 - Rennebu |   Frekvens |                   42 |
+|                      5025 - Røros |   Gj.snitt |  0.03571428571428571 |
+|                      5025 - Røros |   Frekvens |                   23 |
+|                   5026 - Holtålen |   Gj.snitt |  0.06451612903225806 |
+|                   5026 - Holtålen |   Frekvens |                   29 |
+|             5027 - Midtre Gauldal |   Gj.snitt |  0.07352941176470588 |
+|             5027 - Midtre Gauldal |   Frekvens |                   72 |
+|                     5028 - Melhus |   Gj.snitt |               0.0625 |
+|                     5028 - Melhus |   Frekvens |                  117 |
+|                      5029 - Skaun |   Gj.snitt | 0.029411764705882353 |
+|                      5029 - Skaun |   Frekvens |                   31 |
+|                     5031 - Malvik |   Gj.snitt |   0.5977653631284916 |
+|                     5031 - Malvik |   Frekvens |                  179 |
+|                      5032 - Selbu |   Gj.snitt |                    0 |
+|                      5032 - Selbu |   Frekvens |                   18 |
+|                      5033 - Tydal |   Gj.snitt |                    - |
+|                      5033 - Tydal |   Frekvens |                    7 |
+|                    5034 - Meråker |   Gj.snitt |  0.12195121951219512 |
+|                    5034 - Meråker |   Frekvens |                   44 |
+|                   5035 - Stjørdal |   Gj.snitt |   0.2824858757062147 |
+|                   5035 - Stjørdal |   Frekvens |                  174 |
+|                     5036 - Frosta |   Gj.snitt |                    0 |
+|                     5036 - Frosta |   Frekvens |                   16 |
+|                   5037 - Levanger |   Gj.snitt |  0.03409090909090909 |
+|                   5037 - Levanger |   Frekvens |                  175 |
+|                     5038 - Verdal |   Gj.snitt | 0.011494252873563218 |
+|                     5038 - Verdal |   Frekvens |                   83 |
+|             5041 - Snåase - Snåsa |   Gj.snitt |                    - |
+|             5041 - Snåase - Snåsa |   Frekvens |                    5 |
+|                     5042 - Lierne |   Gj.snitt |                    0 |
+|                     5042 - Lierne |   Frekvens |                   15 |
+|                 5044 - Namsskogan |   Gj.snitt |                 0.25 |
+|                 5044 - Namsskogan |   Frekvens |                   21 |
+|                      5045 - Grong |   Gj.snitt |                    0 |
+|                      5045 - Grong |   Frekvens |                   21 |
+|                  5046 - Høylandet |   Gj.snitt |                    0 |
+|                  5046 - Høylandet |   Frekvens |                   33 |
+|                  5047 - Overhalla |   Gj.snitt |                    0 |
+|                  5047 - Overhalla |   Frekvens |                   52 |
+|                  5049 - Flatanger |   Gj.snitt |                    0 |
+|                  5049 - Flatanger |   Frekvens |                   12 |
+|                       5052 - Leka |   Gj.snitt |                    0 |
+|                       5052 - Leka |   Frekvens |                   11 |
+|                    5053 - Inderøy |   Gj.snitt |                    0 |
+|                    5053 - Inderøy |   Frekvens |                   55 |
+|                5054 - Indre Fosen |   Gj.snitt |  0.03669724770642202 |
+|                5054 - Indre Fosen |   Frekvens |                  113 |
+|                       5055 - Heim |   Gj.snitt |                    0 |
+|                       5055 - Heim |   Frekvens |                   70 |
+|                      5056 - Hitra |   Gj.snitt |                    0 |
+|                      5056 - Hitra |   Frekvens |                   42 |
+|                     5057 - Ørland |   Gj.snitt | 0.015873015873015872 |
+|                     5057 - Ørland |   Frekvens |                   65 |
+|                     5058 - Åfjord |   Gj.snitt | 0.047619047619047616 |
+|                     5058 - Åfjord |   Frekvens |                   21 |
+|                    5059 - Orkland |   Gj.snitt |  0.03571428571428571 |
+|                    5059 - Orkland |   Frekvens |                  112 |
+|                  5060 - Nærøysund |   Gj.snitt | 0.029411764705882353 |
+|                  5060 - Nærøysund |   Frekvens |                   72 |
+|                     5061 - Rindal |   Gj.snitt |                    - |
+|                     5061 - Rindal |   Frekvens |                    6 |
+|                              5501 |   Gj.snitt | 0.033950617283950615 |
+|                              5501 |   Frekvens |                  324 |
+|                              5503 |   Gj.snitt |  0.03550295857988166 |
+|                              5503 |   Frekvens |                  168 |
+|                              5510 |   Gj.snitt |   0.7549019607843137 |
+|                              5510 |   Frekvens |                  102 |
+|                              5512 |   Gj.snitt | 0.043478260869565216 |
+|                              5512 |   Frekvens |                   22 |
+|                              5514 |   Gj.snitt |                    0 |
+|                              5514 |   Frekvens |                   14 |
+|                              5516 |   Gj.snitt |                    0 |
+|                              5516 |   Frekvens |                   12 |
+|                              5518 |   Gj.snitt |                    0 |
+|                              5518 |   Frekvens |                   16 |
+|                              5520 |   Gj.snitt |   0.2727272727272727 |
+|                              5520 |   Frekvens |                   63 |
+|                              5522 |   Gj.snitt |  0.34210526315789475 |
+|                              5522 |   Frekvens |                   43 |
+|                              5524 |   Gj.snitt |   0.6511627906976745 |
+|                              5524 |   Frekvens |                  219 |
+|                              5526 |   Gj.snitt |               0.1125 |
+|                              5526 |   Frekvens |                   77 |
+|                              5528 |   Gj.snitt |               0.1875 |
+|                              5528 |   Frekvens |                   18 |
+|                              5530 |   Gj.snitt | 0.011111111111111112 |
+|                              5530 |   Frekvens |                   93 |
+|                              5532 |   Gj.snitt |  0.03225806451612903 |
+|                              5532 |   Frekvens |                   65 |
+|                              5534 |   Gj.snitt |                    0 |
+|                              5534 |   Frekvens |                   31 |
+|                              5536 |   Gj.snitt | 0.041666666666666664 |
+|                              5536 |   Frekvens |                   23 |
+|                              5538 |   Gj.snitt |                    0 |
+|                              5538 |   Frekvens |                    7 |
+|                              5540 |   Gj.snitt |  0.08333333333333333 |
+|                              5540 |   Frekvens |                   10 |
+|                              5542 |   Gj.snitt | 0.019230769230769232 |
+|                              5542 |   Frekvens |                   53 |
+|                              5544 |   Gj.snitt |   0.3870967741935484 |
+|                              5544 |   Frekvens |                   94 |
+|                              5601 |   Gj.snitt | 0.006024096385542169 |
+|                              5601 |   Frekvens |                  162 |
+|                              5603 |   Gj.snitt |  0.39195979899497485 |
+|                              5603 |   Frekvens |                  201 |
+|                              5605 |   Gj.snitt |  0.16091954022988506 |
+|                              5605 |   Frekvens |                   92 |
+|                              5607 |   Gj.snitt | 0.036585365853658534 |
+|                              5607 |   Frekvens |                   84 |
+|                              5610 |   Gj.snitt |                    - |
+|                              5610 |   Frekvens |                    5 |
+|                              5612 |   Gj.snitt |                    - |
+|                              5612 |   Frekvens |                    9 |
+|                              5614 |   Gj.snitt |                    0 |
+|                              5614 |   Frekvens |                    9 |
+|                              5616 |   Gj.snitt |                    - |
+|                              5616 |   Frekvens |                    5 |
+|                              5620 |   Gj.snitt |   0.2903225806451613 |
+|                              5620 |   Frekvens |                   28 |
+|                              5622 |   Gj.snitt |                    0 |
+|                              5622 |   Frekvens |                   16 |
+|                              5624 |   Gj.snitt |                    - |
+|                              5624 |   Frekvens |                    5 |
+|                              5626 |   Gj.snitt |                    - |
+|                              5626 |   Frekvens |                    7 |
+|                              5628 |   Gj.snitt |                    0 |
+|                              5628 |   Frekvens |                   23 |
+|                              5630 |   Gj.snitt |                    0 |
+|                              5630 |   Frekvens |                   30 |
+|                              5632 |   Gj.snitt |                    0 |
+|                              5632 |   Frekvens |                   11 |
+|                              5634 |   Gj.snitt | 0.024390243902439025 |
+|                              5634 |   Frekvens |                   42 |
+|                              5636 |   Gj.snitt |                    0 |
+|                              5636 |   Frekvens |                    9 |
+|                             Total |   Gj.snitt |   0.1777499465436662 |
+|                             Total |   Frekvens |                32738 |
+
+
+
+// ---------------------------------------------------------------------
+// 4. Hvem flytter? Voksne 18–66 år med tilknytning til Akershus, flytting i 2024.
+//    Sammenligner situasjonen før flyttingen (november 2023 og året 2023) mellom gruppene.
+// ---------------------------------------------------------------------
+clone-dataset flykt hvem
+use hvem
+keep if inlist(st2024, '1', '2', '3', '4') & alder >= 18 & alder <= 66
+
+import fdb/ARBSTATUS_PERS_STATUS8 2023-11-16 as status2023
+import fdb/SOSHJLPZFDT_BIDB 2023-12-31 as bidb2023
+import fdb/SOSHJLPZFDT_BIDB 2024-12-31 as bidb2024
+import fdb/NUDB_BU 2023-08-01 as nus
+
+generate s2 = substr(status2023,1,2)
+generate s4 = substr(status2023,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+replace arb = '9' if sysmiss(status2023)
+define-labels arbtxt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent' '9' 'Ikke registrert november 2023'
+assign-labels arb arbtxt
+
+generate sos2023 = 1
+replace sos2023 = 0 if sysmiss(bidb2023)
+generate sos2024 = 1
+replace sos2024 = 0 if sysmiss(bidb2024)
+
+generate nus1 = substr(nus,1,1)
+generate utd = '9'
+replace utd = '1' if inlist(nus1, '0', '1', '2')
+replace utd = '2' if inlist(nus1, '3', '4', '5')
+replace utd = '3' if inlist(nus1, '6', '7', '8')
+define-labels utdtxt '1' 'Grunnskole eller lavere' '2' 'Videregående' '3' 'Høyere utdanning' '9' 'Ukjent'
+assign-labels utd utdtxt
+
+define-labels kjonntxt '1' 'Menn' '2' 'Kvinner'
+assign-labels kjonn kjonntxt
+
+## Voksne 18–66 år: kjønn etter flyttestatus i 2024
+Prosent per rad. Gjelder alle flyktninggrupper. Grupper med få flyttere blir usikre.
+tabulate st2024 kjonn, rowpct
+|                       st2024 |           1 - Menn |        2 - Kvinner | Total |
+|------------------------------+--------------------+--------------------+-------|
+|   1 - Flyttet ut av Akershus |  61.05527638190955 | 37.688442211055275 |   100 |
+| 2 - Flyttet inn til Akershus | 57.322551662174305 |  43.48607367475292 |   100 |
+| 3 - Flyttet innad i Akershus |  58.80398671096346 |  40.53156146179402 |   100 |
+|    4 - Bodde i samme kommune |  53.80959038165805 |  46.26031035928981 |   100 |
+|                        Total |   54.7350808700502 | 45.231455660903514 |   100 |
+
+
+
+## Voksne: alder etter flyttestatus i 2024
+tabulate st2024 aldgr, rowpct
+|                       st2024 |       2 - 18-29 år |       3 - 30-44 år |       4 - 45-66 år | Total |
+|------------------------------+--------------------+--------------------+--------------------+-------|
+|   1 - Flyttet ut av Akershus |  45.22613065326633 | 35.678391959798994 | 15.577889447236181 |   100 |
+| 2 - Flyttet inn til Akershus |  41.15004492362983 |  40.34141958670261 |  19.40700808625337 |   100 |
+| 3 - Flyttet innad i Akershus | 47.840531561461795 |  41.86046511627907 |  12.29235880398671 |   100 |
+|    4 - Bodde i samme kommune |  30.61652453516007 | 47.406682510834614 |  22.10261428771145 |   100 |
+|                        Total | 33.162297824874514 |  45.75571667596208 |  21.09313998884551 |   100 |
+
+
+
+## Voksne: utdanning etter flyttestatus i 2024
+Mange flyktninger mangler registrert utdanning. Se på andelen «Ukjent» før du tolker resten.
+tabulate st2024 utd, rowpct
+|                       st2024 | 1 - Grunnskole eller lavere |   2 - Videregående | 3 - Høyere utdanning |         9 - Ukjent | Total |
+|------------------------------+-----------------------------+--------------------+----------------------+--------------------+-------|
+|   1 - Flyttet ut av Akershus |          39.447236180904525 |  22.36180904522613 |    28.64321608040201 |  8.291457286432161 |   100 |
+| 2 - Flyttet inn til Akershus |           36.38814016172507 | 18.059299191374663 |    33.06379155435759 | 12.758310871518418 |   100 |
+| 3 - Flyttet innad i Akershus |           45.51495016611295 |  17.60797342192691 |   29.900332225913623 |  7.973421926910299 |   100 |
+|    4 - Bodde i samme kommune |           39.15839507898784 | 14.972738711030336 |   31.357472389207327 | 14.483433524395359 |   100 |
+|                        Total |          39.074177356385945 | 15.761293920803123 |   31.344116006692694 | 13.865030674846626 |   100 |
+
+
+
+## Voksne: arbeidsstatus november 2023 (før flyttingen), ukrainere
+tabulate st2024 arb if gruppe == '1', rowpct
+|                       st2024 |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |         8 - Ukjent | 9 - Ikke registrert november 2023 | Total |
+|------------------------------+--------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+--------------------+-----------------------------------+-------|
+|   1 - Flyttet ut av Akershus | 11.333333333333334 |        4.666666666666667 |                      - |                  - |                    - |                  9.333333333333334 |                 50 |                                14 |   100 |
+| 2 - Flyttet inn til Akershus | 7.7844311377245505 |        3.992015968063872 |      0.998003992015968 |  0.998003992015968 |                    - |                  3.592814371257485 |  64.07185628742515 |                 16.56686626746507 |   100 |
+| 3 - Flyttet innad i Akershus | 16.049382716049383 |        7.407407407407407 |      7.407407407407407 |                  - |                    - |                  7.407407407407407 |  45.67901234567901 |                19.753086419753085 |   100 |
+|    4 - Bodde i samme kommune |  12.83811061768268 |       27.573677836092045 |      8.881711748082358 | 1.2111425111021397 |  0.20185708518368994 |                 18.934194590230117 | 27.775534921275735 |                 2.624142107387969 |   100 |
+|                        Total | 12.484355444305383 |       22.403003754693366 |      7.227784730913642 | 1.1576971214017522 |  0.15644555694618273 |                 16.082603254067585 | 35.294117647058826 |                 5.506883604505632 |   100 |
+
+
+
+## Voksne: arbeidsstatus november 2023 (før flyttingen), flyktninger som kom 2015–2021
+tabulate st2024 arb if gruppe == '3', rowpct
+|                       st2024 |    1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |        8 - Ukjent | 9 - Ikke registrert november 2023 | Total |
+|------------------------------+-------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+-------------------+-----------------------------------+-------|
+|   1 - Flyttet ut av Akershus | 62.28813559322034 |        2.542372881355932 |     11.440677966101696 | 13.559322033898304 |   2.9661016949152543 |                  4.661016949152542 | 8.898305084745763 |                                 - |   100 |
+| 2 - Flyttet inn til Akershus | 61.94503171247357 |       1.2684989429175475 |      8.456659619450317 |  8.456659619450317 |    7.822410147991543 |                  6.553911205073995 | 6.342494714587738 |                1.6913319238900635 |   100 |
+| 3 - Flyttet innad i Akershus | 75.12437810945273 |                        - |      7.462686567164179 |  4.975124378109452 |    3.482587064676617 |                  2.487562189054726 | 2.985074626865672 |                 2.487562189054726 |   100 |
+|    4 - Bodde i samme kommune | 56.75954592363261 |        5.598555211558308 |      8.952528379772962 |  7.585139318885449 |   7.3013415892672855 |                  7.146542827657378 | 5.701754385964913 |                1.0061919504643964 |   100 |
+|                        Total | 58.21301527516217 |        4.603473530027203 |      8.851224105461393 |  7.595731324544884 |    6.905210295040804 |                  6.926135174722745 |  5.83804143126177 |                0.9206947060054405 |   100 |
+
+
+
+## Voksne: andel med sosialhjelp i 2023 (året før flyttingen)
+Gj.snitt = andel som fikk økonomisk sosialhjelp. Frekvens = antall voksne i cellen.
+tabulate st2024 gruppe, summarize(sos2023) mean freq
+|                       st2024 | Statistikk | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |               Total |
+|------------------------------+------------+--------------------------+----------------------------------+--------------------------------+---------------------|
+|   1 - Flyttet ut av Akershus |   Gj.snitt |      0.22602739726027396 |               0.3076923076923077 |            0.32340425531914896 |  0.2868020304568528 |
+|   1 - Flyttet ut av Akershus |   Frekvens |                      146 |                                8 |                            230 |                 398 |
+| 2 - Flyttet inn til Akershus |   Gj.snitt |                    0.186 |              0.12080536912751678 |             0.2905982905982906 | 0.22112802148612354 |
+| 2 - Flyttet inn til Akershus |   Frekvens |                      497 |                              146 |                            473 |                1113 |
+| 3 - Flyttet innad i Akershus |   Gj.snitt |      0.22077922077922077 |               0.3181818181818182 |            0.21782178217821782 | 0.22591362126245848 |
+| 3 - Flyttet innad i Akershus |   Frekvens |                       74 |                               18 |                            202 |                 301 |
+|    4 - Bodde i samme kommune |   Gj.snitt |       0.5702179176755447 |               0.6099378881987577 |             0.3084474296047533 |  0.4330444506569751 |
+|    4 - Bodde i samme kommune |   Frekvens |                     2478 |                              806 |                           3870 |                7153 |
+|                        Total |   Gj.snitt |      0.48609809434551704 |               0.5257836198179979 |             0.3036013400335008 | 0.39326343966094135 |
+|                        Total |   Frekvens |                     3204 |                              986 |                           4771 |                8965 |
+
+
+
+## Voksne: andel med sosialhjelp i 2024 (flytteåret)
+Hjelpen kan være utbetalt både før og etter flyttingen.
+tabulate st2024 gruppe, summarize(sos2024) mean freq
+|                       st2024 | Statistikk | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |               Total |
+|------------------------------+------------+--------------------------+----------------------------------+--------------------------------+---------------------|
+|   1 - Flyttet ut av Akershus |   Gj.snitt |       0.6095890410958904 |               0.6923076923076923 |            0.32340425531914896 |  0.4416243654822335 |
+|   1 - Flyttet ut av Akershus |   Frekvens |                      146 |                                8 |                            230 |                 398 |
+| 2 - Flyttet inn til Akershus |   Gj.snitt |                     0.68 |               0.7785234899328859 |            0.31837606837606836 |  0.5416293643688451 |
+| 2 - Flyttet inn til Akershus |   Frekvens |                      497 |                              146 |                            473 |                1113 |
+| 3 - Flyttet innad i Akershus |   Gj.snitt |       0.5584415584415584 |               0.6818181818181818 |            0.21287128712871287 | 0.33554817275747506 |
+| 3 - Flyttet innad i Akershus |   Frekvens |                       74 |                               18 |                            202 |                 301 |
+|    4 - Bodde i samme kommune |   Gj.snitt |       0.6396287328490718 |               0.6509316770186335 |            0.30483079307672434 |  0.4597428012300811 |
+|    4 - Bodde i samme kommune |   Frekvens |                     2478 |                              806 |                           3870 |                7153 |
+|                        Total |   Gj.snitt |       0.6426116838487973 |               0.6713852376137512 |            0.30318257956448913 |  0.4649788088333705 |
+|                        Total |   Frekvens |                     3204 |                              986 |                           4771 |                8965 |
+
+
+
+## Voksne som fikk sosialhjelp i 2024: beløp i året
+p50 = medianbeløp i kroner. Sum = samlet beløp i cellen, som er støylagt.
+tabulate st2024 gruppe if sos2024 == 1, summarize(bidb2024) p50 sum freq
+|                       st2024 | Statistikk | 1 - Ukrainere, kom 2022+ | 2 - Andre flyktninger, kom 2022+ | 3 - Flyktninger, kom 2015-2021 |              Total |
+|------------------------------+------------+--------------------------+----------------------------------+--------------------------------+--------------------|
+|   1 - Flyttet ut av Akershus |   Frekvens |                       89 |                                9 |                             72 |                174 |
+|   1 - Flyttet ut av Akershus |        50% |                    67327 |                          57435.2 |                       46788.68 | 57416.520000000004 |
+|   1 - Flyttet ut av Akershus |        Sum |                  8379484 |                           549478 |              5917313.368421053 |           15175015 |
+| 2 - Flyttet inn til Akershus |   Frekvens |                      344 |                              118 |                            146 |                609 |
+| 2 - Flyttet inn til Akershus |        50% |       110387.59999999999 |                         80513.44 |             60125.280000000006 |              88842 |
+| 2 - Flyttet inn til Akershus |        Sum |        42461302.07058823 |                10958366.01724138 |              14196596.12080537 |  67672989.97685951 |
+| 3 - Flyttet innad i Akershus |   Frekvens |                       47 |                               19 |                             38 |                 98 |
+| 3 - Flyttet innad i Akershus |        50% |                107314.92 |                          38772.8 |                        47101.2 |              65634 |
+| 3 - Flyttet innad i Akershus |        Sum |        5370155.511627907 |                994940.0666666668 |             3081010.8372093025 |   8912185.00990099 |
+|    4 - Bodde i samme kommune |   Frekvens |                     1588 |                              525 |                           1175 |               3287 |
+|    4 - Bodde i samme kommune |        50% |                 103557.2 |                         87140.94 |                          79785 |  91951.95999999999 |
+|    4 - Bodde i samme kommune |        Sum |       186205764.11356467 |                60977841.26908397 |             140649311.29237288 |  387727586.2189115 |
+|                        Total |   Frekvens |                     2061 |                              666 |                           1445 |               4171 |
+|                        Total |        50% |       102379.12000000001 |                         81813.88 |                       74016.44 |  89131.31999999999 |
+|                        Total |        Sum |         241583026.650948 |                73189067.99096385 |             165125764.34392264 |  479782084.1420005 |
+
+
+
+// ---------------------------------------------------------------------
+// 5. Mottaksfeilen: folkeregisteret mot IMDis første bosettingskommune
+//    Bare for dem som kom 2022+. For tidligere ankomster kjenner vi ikke første kommune her.
+// ---------------------------------------------------------------------
+clone-dataset flykt imdi
+use imdi
+keep if inlist(gruppe, '1', '2')
+
+generate fylke_imdi = substr(forst,1,2)
+
+## Kontroll: fylkesnummer i IMDis første bosettingskommune
+Etter omkodingen skal det ikke være gamle numre igjen (fylke 30, 38 og 54). Står de her, er
+sammenligningene under fortsatt feil.
+tabulate fylke_imdi
+| fylke_imdi |       |
+|------------+-------|
+|         03 |  2917 |
+|         11 |  5272 |
+|         15 |  3950 |
+|         18 |  4462 |
+|         31 |  1460 |
+|         32 |  4368 |
+|         33 |  2090 |
+|         34 |  4251 |
+|         39 |  1394 |
+|         40 |  1678 |
+|         42 |  3171 |
+|         46 |  5852 |
+|         50 |  5606 |
+|         55 |  2377 |
+|         56 |  1295 |
+|      Total | 50151 |
+
+
+
+## Ukrainere: hvor mange finnes i introregisteret? Etter alder 1.1.2024
+Dette er delen av flyktningene der mottaksfeilen kan måles. Prosent per rad.
+tabulate aldgr deltok if gruppe == '1', rowpct
+|              aldgr | 0 - Ikke i introregisteret | 1 - I introregisteret | Total |
+|--------------------+----------------------------+-----------------------+-------|
+|        1 - 0-17 år |          98.57717836463776 |    1.3804547380313514 |   100 |
+|       2 - 18-29 år |         34.801362088535754 |     65.20431328036322 |   100 |
+|       3 - 30-44 år |         15.237411287597162 |     84.74146671172693 |   100 |
+|       4 - 45-66 år |         43.986911964440054 |    55.994567230522286 |   100 |
+| 5 - 67 år og eldre |          98.59838274932615 |    1.5902964959568733 |   100 |
+|              Total |          54.12766147590429 |     45.87792399293997 |   100 |
+
+
+
+## Andre flyktninger som kom 2022+: hvor mange finnes i introregisteret? Etter alder 1.1.2024
+tabulate aldgr deltok if gruppe == '2', rowpct
+|              aldgr | 0 - Ikke i introregisteret | 1 - I introregisteret | Total |
+|--------------------+----------------------------+-----------------------+-------|
+|        1 - 0-17 år |          98.47777201176267 |    1.4876318975955718 |   100 |
+|       2 - 18-29 år |         16.317150244182706 |     83.62539500143637 |   100 |
+|       3 - 30-44 år |         10.138344001651868 |     90.02684286599215 |   100 |
+|       4 - 45-66 år |          44.27603998710094 |     55.59496936472106 |   100 |
+| 5 - 67 år og eldre |          98.72673849167482 |    1.2732615083251715 |   100 |
+|              Total |         50.164618086040385 |    49.807945566286215 |   100 |
+
+
+
+// Første kommune i folkeregisteret per 1.1. (første nyttår personen var bosatt)
+generate forstbo = bo2023
+replace forstbo = bo2024 if sysmiss(forstbo)
+replace forstbo = bo2025 if sysmiss(forstbo)
+replace forstbo = bo2026 if sysmiss(forstbo)
+
+generate samme = '2'
+replace samme = '1' if forst == forstbo
+replace samme = '9' if sysmiss(forst)
+define-labels sammetxt '1' 'Samme kommune' '2' 'Ulik kommune' '9' 'Ikke i introregisteret'
+assign-labels samme sammetxt
+
+// Regiongruppe for første kommune i folkeregisteret og hos IMDi
+generate forstreg = '6'
+replace forstreg = '5' if inlist(substr(forstbo,1,2), '31', '33')
+replace forstreg = '4' if substr(forstbo,1,2) == '32' | forstbo == '3446'
+replace forstreg = '3' if forstbo == '0301'
+replace forstreg = '2' if forstbo == '3303'
+replace forstreg = '1' if forstbo == '3112'
+assign-labels forstreg regtxt
+
+generate imdireg = '6'
+replace imdireg = '5' if inlist(substr(forst,1,2), '31', '33')
+replace imdireg = '4' if substr(forst,1,2) == '32' | forst == '3446'
+replace imdireg = '3' if forst == '0301'
+replace imdireg = '2' if forst == '3303'
+replace imdireg = '1' if forst == '3112'
+replace imdireg = '9' if sysmiss(forst)
+assign-labels imdireg regtxt
+
+## Er første kommune i folkeregisteret den samme som hos IMDi?
+Etter flyktninggruppe. Prosent per rad.
+tabulate gruppe samme, rowpct
+|                           gruppe | 1 - Samme kommune |  2 - Ulik kommune | 9 - Ikke i introregisteret | Total |
+|----------------------------------+-------------------+-------------------+----------------------------+-------|
+|         1 - Ukrainere, kom 2022+ | 38.39932076146215 | 7.487264277415319 |          54.12905532219144 |   100 |
+| 2 - Andre flyktninger, kom 2022+ | 43.94820585976078 | 5.837814111708548 |         50.203006693734224 |   100 |
+|                            Total | 39.32787615547388 | 7.206630285480937 |          53.45342836990014 |   100 |
+
+
+
+## Samme sammenligning etter første kommune i folkeregisteret
+Stor andel «Ulik kommune» for Råde og Kongsberg tyder på at folk var registrert der mens de bodde på
+mottak, og ble bosatt et annet sted.
+tabulate forstreg samme, rowpct
+|                       forstreg |  1 - Samme kommune |   2 - Ulik kommune | 9 - Ikke i introregisteret | Total |
+|--------------------------------+--------------------+--------------------+----------------------------+-------|
+|                       1 - Råde |  4.463040446304045 |  35.98326359832636 |         59.693165969316595 |   100 |
+|                  2 - Kongsberg | 17.918088737201366 |  26.27986348122867 |         56.399317406143346 |   100 |
+|                       3 - Oslo |  44.70021413276231 | 1.9271948608137044 |         53.497501784439685 |   100 |
+|                   4 - Akershus |  44.37014925373134 | 3.4029850746268657 |          52.31044776119403 |   100 |
+| 5 - Østfold og Buskerud ellers |  33.14567206192822 |    8.4330283837673 |          58.44475721323012 |   100 |
+|           6 - Resten av landet |  39.71032926946338 | 7.3209657290966685 |          52.96870500143996 |   100 |
+|                          Total |  39.32787615547388 |  7.206630285480937 |          53.45342836990014 |   100 |
+
+
+
+## Første kommune i folkeregisteret (rader) mot IMDis første bosettingskommune (kolonner)
+Antall. Raden Råde og kolonnen Akershus viser dem som ville sett ut som sekundærflyttere til Akershus,
+men som egentlig ble bosatt der.
+tabulate forstreg imdireg
+|                       forstreg | 1 - Råde | 2 - Kongsberg | 3 - Oslo | 4 - Akershus | 5 - Østfold og Buskerud ellers | 6 - Resten av landet | 9 - Ikke bosatt |  Total |
+|--------------------------------+----------+---------------+----------+--------------+--------------------------------+----------------------+-----------------+--------|
+|                       1 - Råde |       32 |             - |       10 |            9 |                             15 |                  209 |             428 |    717 |
+|                  2 - Kongsberg |        - |           210 |       15 |           24 |                             22 |                  242 |             661 |   1172 |
+|                       3 - Oslo |        - |             - |     2505 |           22 |                              7 |                   78 |            2998 |   5604 |
+|                   4 - Akershus |        - |             8 |       17 |         3794 |                             20 |                  165 |            4381 |   8375 |
+| 5 - Østfold og Buskerud ellers |        - |             - |       59 |          105 |                           2910 |                  467 |            4983 |   8526 |
+|           6 - Resten av landet |        - |            21 |      310 |          565 |                            312 |                37980 |           44142 |  83336 |
+|                          Total |       36 |           224 |     2917 |         4524 |                           3284 |                39140 |           57595 | 107748 |
+
+
+
+// Er flyttingen ekte sekundærflytting? Sammenligner flyttingen med IMDis første bosettingskommune.
+define-labels titxt '1' 'IMDi: kommunen de flyttet til' '2' 'IMDi: kommunen de flyttet fra' '3' 'IMDi: en annen kommune' '9' 'Ikke i introregisteret'
+for aar in 2023 : 2025
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let ti = ti ++ $aar
+generate $ti = '3'
+replace $ti = '1' if forst == $b2
+replace $ti = '2' if forst == $b1
+replace $ti = '9' if sysmiss(forst)
+assign-labels $ti titxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let ti = ti ++ $aar
+generate $ti = '3'
+replace $ti = '1' if forst == $b2
+replace $ti = '2' if forst == $b1
+replace $ti = '9' if sysmiss(forst)
+assign-labels $ti titxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let ti = ti ++ $aar
+generate $ti = '3'
+replace $ti = '1' if forst == $b2
+replace $ti = '2' if forst == $b1
+replace $ti = '9' if sysmiss(forst)
+assign-labels $ti titxt
+end
+
+## Inn- og utflytting i Akershus 2023 mot IMDis første bosettingskommune
+For innflyttere betyr «kommunen de flyttet til» at dette egentlig er primærbosetting, altså mottaksfeilen.
+«Kommunen de flyttet fra» er ekte sekundærflytting fra bosettingskommunen. Prosent per rad.
+tabulate st2023 ti2023 if inlist(st2023, '1', '2'), rowpct
+|                       st2023 | 1 - IMDi: kommunen de flyttet til | 2 - IMDi: kommunen de flyttet fra | 3 - IMDi: en annen kommune | 9 - Ikke i introregisteret | Total |
+|------------------------------+-----------------------------------+-----------------------------------+----------------------------+----------------------------+-------|
+|   1 - Flyttet ut av Akershus |                 45.14767932489451 |                 5.063291139240507 |                          - |           51.0548523206751 |   100 |
+| 2 - Flyttet inn til Akershus |                 36.58536585365854 |                 8.841463414634147 |          1.524390243902439 |         53.353658536585364 |   100 |
+|                        Total |                 38.38028169014085 |                 7.922535211267606 |         0.8802816901408451 |         51.936619718309856 |   100 |
+
+
+
+## Inn- og utflytting i Akershus 2024 mot IMDis første bosettingskommune
+tabulate st2024 ti2024 if inlist(st2024, '1', '2'), rowpct
+|                       st2024 | 1 - IMDi: kommunen de flyttet til | 2 - IMDi: kommunen de flyttet fra | 3 - IMDi: en annen kommune | 9 - Ikke i introregisteret | Total |
+|------------------------------+-----------------------------------+-----------------------------------+----------------------------+----------------------------+-------|
+|   1 - Flyttet ut av Akershus |                 33.48837209302326 |                14.418604651162791 |                          - |          50.23255813953488 |   100 |
+| 2 - Flyttet inn til Akershus |                 43.87031408308004 |                 6.382978723404255 |         0.5065856129685917 |          47.92299898682877 |   100 |
+|                        Total |                 42.80936454849498 |                 8.110367892976589 |         0.5852842809364549 |          48.41137123745819 |   100 |
+
+
+
+## Inn- og utflytting i Akershus 2025 mot IMDis første bosettingskommune
+tabulate st2025 ti2025 if inlist(st2025, '1', '2'), rowpct
+|                       st2025 | 1 - IMDi: kommunen de flyttet til | 2 - IMDi: kommunen de flyttet fra | 3 - IMDi: en annen kommune | 9 - Ikke i introregisteret | Total |
+|------------------------------+-----------------------------------+-----------------------------------+----------------------------+----------------------------+-------|
+|   1 - Flyttet ut av Akershus |                 3.048780487804878 |                 39.63414634146341 |         6.7073170731707314 |          43.90243902439025 |   100 |
+| 2 - Flyttet inn til Akershus |                 26.33228840125392 |                19.122257053291538 |           2.19435736677116 |          53.91849529780564 |   100 |
+|                        Total |                21.329987452948558 |                 22.33375156838143 |         2.8858218318695106 |          53.07402760351317 |   100 |
+
+

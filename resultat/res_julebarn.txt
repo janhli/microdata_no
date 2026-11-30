@@ -1,0 +1,440 @@
+// =====================================================================
+// Julebarn: gir jul med mange fridager flere fødsler ni måneder senere?
+//
+// Hypotese: Når 24., 25., 26. og 31. desember og 1. januar faller på hverdager (= flere
+// fridager), unnfanges flere barn i jula. Det gir flere fødsler i september året etter.
+// (Unnfanget 25.12. + 266 dager ≈ 17. september.)
+//
+// Eksponering: antall av de fem dagene som faller på mandag–fredag (1–5), beregnet utenfor
+//              microdata for julene 1989–2024 og lagt inn som faste tall under.
+// Utfall:      om barnet er født i september
+//                (a) blant alle fødsler i året
+//                (b) blant fødsler i august–oktober (kontrollerer for årets størrelse og
+//                    den generelle sesongprofilen)
+// Populasjon:  barn født i Norge (fødeland 000) 1990–2025, hele landet (for statistisk styrke)
+//
+// Merk: Analysen gjøres på persondata. Microdata krever minst 1000 enheter i populasjonen og
+// minst 10 endrede enheter per generate/replace/recode, så et datasett med én rad per år går ikke.
+// Fridager er konstant innen fødselsår, så standardfeilene klynges på år.
+// Laget 2026-11-03
+// =====================================================================
+
+require no.ssb.fdb:57 as fdb
+
+create-dataset fodte
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 199001 & faarmnd <= 202512
+
+// Bare født i Norge – innvandrere er født utenfor norsk jul
+import fdb/BEFOLKNING_FODELAND as fodeland
+keep if fodeland == '000'
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+
+// Julen som ligger ni måneder før en septemberfødsel
+generate juleaar = fodeaar - 1
+
+// Antall fridager på hverdager i jula juleaar (24/12, 25/12, 26/12, 31/12, 1/1)
+clone-variables juleaar -> fridager
+recode fridager (1990 1991 1996 1997 2001 2002 2003 2007 2008 2012 2013 2014 2018 2019 2024 = 5) (1992 1998 2009 2015 2020 = 4) (1989 1995 2000 2006 2017 2023 = 3) (1993 1999 2004 2010 2021 = 2) (1994 2005 2011 2016 2022 = 1)
+
+generate sep = 0
+replace sep = 1 if fodemnd == 9
+generate trend = fodeaar - 1990
+
+# Julebarn: gir jul med mange fridager flere fødsler i september?
+
+Barn født i Norge 1990–2025. **Fridager** = hvor mange av 24., 25., 26. og 31. desember og 1. januar
+som falt på en hverdag i jula før (1–5). Barn unnfanget 1. juledag har termin rundt 17. september.
+
+## 1. Beskrivende
+
+### 1a. Antall fødsler per år og måned
+Rådata, kan eksporteres (flatten) for egen analyse.
+tabulate fodeaar fodemnd, flatten
+| fodeaar |      1 |      2 |      3 |      4 |      5 |      6 |      7 |      8 |      9 |     10 |     11 |     12 |   Total |
+|---------+--------+--------+--------+--------+--------+--------+--------+--------+--------+--------+--------+--------+---------|
+|    1990 |   5124 |   5015 |   5521 |   5445 |   5274 |   5123 |   5129 |   5175 |   4935 |   4850 |   4671 |   4727 |   60995 |
+|    1991 |   5142 |   4935 |   5535 |   5487 |   5445 |   5063 |   5279 |   4992 |   5152 |   4767 |   4403 |   4683 |   60874 |
+|    1992 |   4950 |   4963 |   5464 |   5438 |   5291 |   5013 |   5144 |   5111 |   5137 |   4636 |   4415 |   4587 |   60168 |
+|    1993 |   4910 |   4578 |   5323 |   5410 |   5322 |   5101 |   5283 |   4999 |   4981 |   4822 |   4440 |   4571 |   59758 |
+|    1994 |   4918 |   4709 |   5416 |   5295 |   5338 |   5130 |   5244 |   4946 |   4800 |   4924 |   4648 |   4774 |   60130 |
+|    1995 |   4978 |   4801 |   5367 |   5345 |   5363 |   5275 |   5409 |   5159 |   5037 |   4712 |   4623 |   4307 |   60389 |
+|    1996 |   4976 |   4881 |   5408 |   5416 |   5393 |   5080 |   5350 |   5058 |   4950 |   4976 |   4777 |   4736 |   61007 |
+|    1997 |   5281 |   4768 |   5248 |   5447 |   5245 |   5150 |   5286 |   5073 |   4988 |   4700 |   4199 |   4424 |   59819 |
+|    1998 |   4749 |   4617 |   5177 |   5318 |   5026 |   4983 |   5322 |   5072 |   5091 |   4645 |   4230 |   4157 |   58399 |
+|    1999 |   4768 |   4607 |   5373 |   5200 |   5391 |   5077 |   5219 |   5170 |   5031 |   4713 |   4311 |   4475 |   59330 |
+|    2000 |   4845 |   4993 |   5327 |   5183 |   5427 |   4934 |   5211 |   5119 |   4876 |   4576 |   4284 |   4488 |   59256 |
+|    2001 |   4954 |   4488 |   4965 |   5011 |   5026 |   4970 |   4925 |   4853 |   4757 |   4548 |   4161 |   4085 |   56744 |
+|    2002 |   4675 |   4421 |   4786 |   4762 |   4835 |   4673 |   5084 |   4806 |   4623 |   4591 |   4162 |   4139 |   55521 |
+|    2003 |   4643 |   4236 |   4725 |   4787 |   5008 |   4718 |   5189 |   4975 |   4894 |   4838 |   4269 |   4294 |   56597 |
+|    2004 |   4884 |   4505 |   5001 |   4865 |   4885 |   4887 |   5215 |   4861 |   4767 |   4607 |   4267 |   4296 |   57023 |
+|    2005 |   4720 |   4441 |   4844 |   4987 |   4963 |   4940 |   5082 |   5005 |   4868 |   4649 |   4203 |   4134 |   56824 |
+|    2006 |   4737 |   4567 |   5152 |   4982 |   5231 |   5034 |   5334 |   5146 |   4958 |   4780 |   4481 |   4273 |   58683 |
+|    2007 |   4947 |   4466 |   4945 |   4925 |   5130 |   5175 |   5275 |   5224 |   4864 |   4929 |   4408 |   4357 |   58656 |
+|    2008 |   4959 |   4792 |   5072 |   5233 |   5475 |   5285 |   5601 |   5360 |   5175 |   5036 |   4615 |   4659 |   61264 |
+|    2009 |   5153 |   4777 |   5260 |   5490 |   5582 |   5590 |   5660 |   5674 |   5484 |   5114 |   4940 |   4723 |   63448 |
+|    2010 |   5198 |   4835 |   5320 |   5203 |   5350 |   5459 |   5667 |   5433 |   5393 |   5221 |   4709 |   4622 |   62407 |
+|    2011 |   5037 |   4551 |   4992 |   5221 |   5442 |   5483 |   5656 |   5640 |   5101 |   4957 |   4555 |   4463 |   61097 |
+|    2012 |   5040 |   4698 |   5245 |   4946 |   5417 |   5446 |   5663 |   5618 |   5152 |   4895 |   4547 |   4469 |   61149 |
+|    2013 |   4771 |   4564 |   5007 |   5099 |   5545 |   5247 |   5735 |   5302 |   4890 |   4838 |   4462 |   4304 |   59777 |
+|    2014 |   4935 |   4683 |   4935 |   5200 |   5458 |   5297 |   5550 |   5233 |   4972 |   4785 |   4367 |   4354 |   59762 |
+|    2015 |   4823 |   4559 |   4840 |   5171 |   5334 |   5444 |   5702 |   5382 |   5054 |   4876 |   4294 |   4241 |   59726 |
+|    2016 |   4938 |   4750 |   5117 |   5290 |   5467 |   5313 |   5564 |   5273 |   4863 |   4664 |   4410 |   4204 |   59874 |
+|    2017 |   4721 |   4373 |   4750 |   4927 |   5197 |   5162 |   5305 |   5117 |   4845 |   4644 |   4263 |   3999 |   57298 |
+|    2018 |   4527 |   4229 |   4637 |   4862 |   4997 |   4999 |   5107 |   5135 |   4757 |   4589 |   4017 |   3857 |   55718 |
+|    2019 |   4683 |   4273 |   4595 |   4597 |   4973 |   4814 |   5100 |   4963 |   4797 |   4550 |   4042 |   3682 |   55072 |
+|    2020 |   4392 |   4273 |   4515 |   4551 |   4741 |   4827 |   4944 |   4815 |   4455 |   4428 |   3851 |   3674 |   53461 |
+|    2021 |   4612 |   4345 |   4890 |   4701 |   4952 |   5016 |   5220 |   5241 |   4822 |   4632 |   4206 |   3861 |   56504 |
+|    2022 |   4360 |   4103 |   4480 |   4309 |   4497 |   4595 |   4700 |   4636 |   4526 |   4359 |   3686 |   3639 |   51903 |
+|    2023 |   4077 |   3904 |   4453 |   4340 |   4673 |   4803 |   4951 |   4756 |   4470 |   4426 |   3961 |   3603 |   52419 |
+|    2024 |   4235 |   4311 |   4562 |   4621 |   4902 |   4869 |   5009 |   5013 |   4639 |   4673 |   4042 |   3445 |   54332 |
+|    2025 |   4501 |   4163 |   4525 |   4675 |   4981 |   4921 |   5235 |   5294 |   4974 |   4722 |   4115 |   3589 |   55695 |
+|   Total | 173172 | 164170 | 180794 | 181794 | 186557 | 182901 | 190355 | 184630 | 177077 | 170685 | 156047 | 152892 | 2101062 |
+
+
+
+### 1b. Andel født i september, per år
+Gj.snitt = andel av årets fødsler som var i september.
+tabulate fodeaar, summarize(sep) mean freq
+| fodeaar | Statistikk |               Total |
+|---------+------------+---------------------|
+|    1990 |   Gj.snitt | 0.08092466595622592 |
+|    1990 |   Frekvens |               60995 |
+|    1991 |   Gj.snitt |  0.0845475302659461 |
+|    1991 |   Frekvens |               60874 |
+|    1992 |   Gj.snitt |  0.0854511909313033 |
+|    1992 |   Frekvens |               60168 |
+|    1993 |   Gj.snitt | 0.08343373493975903 |
+|    1993 |   Frekvens |               59758 |
+|    1994 |   Gj.snitt | 0.07973725783653446 |
+|    1994 |   Frekvens |               60130 |
+|    1995 |   Gj.snitt | 0.08339957604663487 |
+|    1995 |   Frekvens |               60389 |
+|    1996 |   Gj.snitt | 0.08105760089171557 |
+|    1996 |   Frekvens |               61007 |
+|    1997 |   Gj.snitt | 0.08346148702861728 |
+|    1997 |   Frekvens |               59819 |
+|    1998 |   Gj.snitt |  0.0872371755359222 |
+|    1998 |   Frekvens |               58399 |
+|    1999 |   Gj.snitt | 0.08480118664351813 |
+|    1999 |   Frekvens |               59330 |
+|    2000 |   Gj.snitt | 0.08230112389888285 |
+|    2000 |   Frekvens |               59256 |
+|    2001 |   Gj.snitt |  0.0838047903558399 |
+|    2001 |   Frekvens |               56744 |
+|    2002 |   Gj.snitt | 0.08326429163214581 |
+|    2002 |   Frekvens |               55521 |
+|    2003 |   Gj.snitt |  0.0865639467081316 |
+|    2003 |   Frekvens |               56597 |
+|    2004 |   Gj.snitt | 0.08352184053167798 |
+|    2004 |   Frekvens |               57023 |
+|    2005 |   Gj.snitt | 0.08562981733713441 |
+|    2005 |   Frekvens |               56824 |
+|    2006 |   Gj.snitt | 0.08457304500451579 |
+|    2006 |   Frekvens |               58683 |
+|    2007 |   Gj.snitt | 0.08295967948171512 |
+|    2007 |   Frekvens |               58656 |
+|    2008 |   Gj.snitt |  0.0845399193614208 |
+|    2008 |   Frekvens |               61264 |
+|    2009 |   Gj.snitt | 0.08643162224778957 |
+|    2009 |   Frekvens |               63448 |
+|    2010 |   Gj.snitt | 0.08634338642992212 |
+|    2010 |   Frekvens |               62407 |
+|    2011 |   Gj.snitt | 0.08352018854645739 |
+|    2011 |   Frekvens |               61097 |
+|    2012 |   Gj.snitt | 0.08433222678288171 |
+|    2012 |   Frekvens |               61149 |
+|    2013 |   Gj.snitt | 0.08185970254128118 |
+|    2013 |   Frekvens |               59777 |
+|    2014 |   Gj.snitt | 0.08326082591526672 |
+|    2014 |   Frekvens |               59762 |
+|    2015 |   Gj.snitt | 0.08455420678107994 |
+|    2015 |   Frekvens |               59726 |
+|    2016 |   Gj.snitt | 0.08119122780645054 |
+|    2016 |   Frekvens |               59874 |
+|    2017 |   Gj.snitt |  0.0845972597957937 |
+|    2017 |   Frekvens |               57298 |
+|    2018 |   Gj.snitt | 0.08531792322463704 |
+|    2018 |   Frekvens |               55718 |
+|    2019 |   Gj.snitt | 0.08701336432306798 |
+|    2019 |   Frekvens |               55072 |
+|    2020 |   Gj.snitt | 0.08338477077605072 |
+|    2020 |   Frekvens |               53461 |
+|    2021 |   Gj.snitt |  0.0852728270296101 |
+|    2021 |   Frekvens |               56504 |
+|    2022 |   Gj.snitt | 0.08710982658959537 |
+|    2022 |   Frekvens |               51903 |
+|    2023 |   Gj.snitt | 0.08526347922310833 |
+|    2023 |   Frekvens |               52419 |
+|    2024 |   Gj.snitt | 0.08540558449446889 |
+|    2024 |   Frekvens |               54332 |
+|    2025 |   Gj.snitt | 0.08926711910661066 |
+|    2025 |   Frekvens |               55695 |
+|   Total |   Gj.snitt | 0.08428051080712799 |
+|   Total |   Frekvens |             2101062 |
+
+
+
+### 1c. Andel født i september, etter antall fridager i jula før – alle fødsler i året
+tabulate fridager, summarize(sep) mean freq
+| fridager | Statistikk |               Total |
+|----------+------------+---------------------|
+|        1 |   Gj.snitt | 0.08440745429021788 |
+|        1 |   Frekvens |              289931 |
+|        2 |   Gj.snitt | 0.08354251810053316 |
+|        2 |   Frekvens |              289213 |
+|        3 |   Gj.snitt | 0.08316711997582352 |
+|        3 |   Frekvens |              347443 |
+|        4 |   Gj.snitt | 0.08421377756738882 |
+|        4 |   Frekvens |              297858 |
+|        5 |   Gj.snitt | 0.08494597406390027 |
+|        5 |   Frekvens |              876613 |
+|    Total |   Gj.snitt | 0.08428051080712799 |
+|    Total |   Frekvens |             2101062 |
+
+
+
+### 1d. Andel født i september, etter antall fridager – blant fødsler i august–oktober
+Det beste beskrivende målet: kontrollerer for årets størrelse og den vanlige sesongprofilen.
+tabulate fridager if fodemnd >= 8 & fodemnd <= 10, summarize(sep) mean freq
+| fridager | Statistikk |               Total |
+|----------+------------+---------------------|
+|        1 |   Gj.snitt | 0.33196326591516434 |
+|        1 |   Frekvens |               73715 |
+|        2 |   Gj.snitt |  0.3311586853430553 |
+|        2 |   Frekvens |               72961 |
+|        3 |   Gj.snitt |  0.3285727280996998 |
+|        3 |   Frekvens |               87948 |
+|        4 |   Gj.snitt |  0.3332359114700959 |
+|        4 |   Frekvens |               75272 |
+|        5 |   Gj.snitt | 0.33468017402560046 |
+|        5 |   Frekvens |              222494 |
+|    Total |   Gj.snitt |  0.3326083077414326 |
+|    Total |   Frekvens |              532400 |
+
+
+
+### 1e. Søylediagram: andel født i september etter antall fridager (alle fødsler)
+barchart (mean) sep, over(fridager)
+
+## 2. Regresjon
+
+Lineær sannsynlighetsmodell. Utfall: født i september (0/1). Standardfeilene er klynget på år,
+fordi fridager er lik for alle født samme år. Koeffisienten for **fridager** = endring i andelen født i
+september per ekstra fridag (0,001 = 0,1 prosentpoeng). **trend** = år siden 1990.
+
+### 2a. Alle fødsler i året
+regress sep fridager trend, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |      1.900178 |  2 | 0.950089 |
+| Residual | 162152.791249 | 35 | 0.077177 |
+|    Total | 162154.691427 | 37 | 0.077177 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |  2101062 |
+|   F(2, 35) |  4.09569 |
+|         R² | 0.000012 |
+| Justert R² | 0.000011 |
+|   Root MSE | 0.277807 |
+
+|          |    Coef. | Std.feil |         t |    P>|t| | [95% Konf. | intervall] |
+|----------+----------+----------+-----------+----------+------------+------------|
+| fridager | 0.000306 |  0.00018 |  1.697489 | 0.098481 |   -0.00006 |   0.000671 |
+|    trend | 0.000083 |  0.00003 |  2.774639 | 0.008807 |   0.000022 |   0.000144 |
+|    Konst | 0.081762 | 0.000927 | 88.243597 |        0 |   0.079881 |   0.083643 |
+
+
+
+### 2b. Fødsler i august–oktober (hovedmodell)
+regress sep fridager trend if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+|    Kilde |            SS | df |      MS |
+|----------+---------------+----+---------|
+|   Modell |       5.79282 |  2 | 2.89641 |
+| Residual | 118175.260654 | 35 | 0.22197 |
+|    Total | 118181.053473 | 37 | 0.22198 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |   532400 |
+|   F(2, 35) | 8.343275 |
+|         R² | 0.000049 |
+| Justert R² | 0.000045 |
+|   Root MSE | 0.471137 |
+
+|          |     Coef. | Std.feil |          t |    P>|t| | [95% Konf. | intervall] |
+|----------+-----------+----------+------------+----------+------------+------------|
+| fridager |  0.000915 | 0.000471 |   1.941761 |  0.06025 |  -0.000042 |   0.001872 |
+|    trend | -0.000286 |  0.00008 |  -3.581378 | 0.001028 |  -0.000448 |  -0.000124 |
+|    Konst |  0.334322 | 0.002451 | 136.391345 |        0 |   0.329346 |   0.339298 |
+
+
+
+### 2c. Som 2b, men fridager som kategorier (1 fridag = referanse)
+Øker effekten jevnt med flere fridager (dose-respons)?
+regress sep i.fridager trend if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |      7.814742 |  5 | 1.562948 |
+| Residual | 118173.238732 | 35 | 0.221968 |
+|    Total | 118181.053473 | 40 |  0.22198 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |   532400 |
+|   F(5, 35) | 6.493647 |
+|         R² | 0.000066 |
+| Justert R² | 0.000057 |
+|   Root MSE | 0.471135 |
+
+|          |     Coef. | Std.feil |          t |    P>|t| | [95% Konf. | intervall] |
+|----------+-----------+----------+------------+----------+------------+------------|
+| fridager | -0.002073 | 0.002707 |  -0.765765 |  0.44895 |  -0.007568 |   0.003422 |
+| fridager | -0.004776 | 0.001655 |  -2.885611 | 0.006648 |  -0.008136 |  -0.001416 |
+| fridager |  0.000485 |  0.00121 |   0.401224 | 0.690694 |  -0.001971 |   0.002942 |
+| fridager |  0.001781 | 0.001318 |   1.351591 | 0.185177 |  -0.000894 |   0.004456 |
+|    trend | -0.000306 | 0.000068 |  -4.502619 | 0.000071 |  -0.000444 |  -0.000168 |
+|    Konst |  0.338196 |  0.00154 | 219.623515 |        0 |    0.33507 |   0.341322 |
+
+
+
+// ---------------------------------------------------------------------
+// Resultat første kjøring (2026-11-03): fridager +0,09 prosentpoeng per dag (p = 0,06) i (b),
+// ingen dose-respons. Men ukedagen julaften faller på bestemmer også kalenderen året etter:
+// korrelasjonen mellom fridager og hverdager i september er 0,43. Planlagte fødsler (keisersnitt,
+// igangsettinger) skjer mest på hverdager. Kontrollen og placebotesten under tester dette.
+// ---------------------------------------------------------------------
+
+// Antall hverdager (man–fre) per måned og fødselsår, beregnet utenfor microdata
+clone-variables fodeaar -> hv_mai fodeaar -> hv_jun fodeaar -> hv_jul fodeaar -> hv_aug fodeaar -> hv_sep fodeaar -> hv_okt
+recode hv_mai (1992 1993 1998 1999 2004 2009 2010 2015 2020 2021 = 21) (1994 1997 2003 2005 2008 2011 2014 2016 2022 2025 = 22) (1990 1991 1995 1996 2000 2001 2002 2006 2007 2012 2013 2017 2018 2019 2023 2024 = 23)
+recode hv_jun (1991 1996 2002 2013 2019 2024 = 20) (1990 1997 2001 2003 2007 2008 2012 2014 2018 2025 = 21) (1992 1993 1994 1995 1998 1999 2000 2004 2005 2006 2009 2010 2011 2015 2016 2017 2020 2021 2022 2023 = 22)
+recode hv_jul (1994 1995 2000 2005 2006 2011 2016 2017 2022 2023 = 21) (1990 1993 1999 2001 2004 2007 2010 2012 2018 2021 = 22) (1991 1992 1996 1997 1998 2002 2003 2008 2009 2013 2014 2015 2019 2020 2024 2025 = 23)
+recode hv_aug (1992 1997 1998 2003 2008 2009 2014 2015 2020 2025 = 21) (1991 1993 1996 1999 2002 2004 2010 2013 2019 2021 2024 = 22) (1990 1994 1995 2000 2001 2005 2006 2007 2011 2012 2016 2017 2018 2022 2023 = 23)
+recode hv_sep (1990 2001 2007 2012 2018 = 20) (1991 1995 1996 2000 2002 2006 2013 2017 2019 2023 2024 = 21) (1992 1993 1994 1997 1998 1999 2003 2004 2005 2008 2009 2010 2011 2014 2015 2016 2020 2021 2022 2025 = 22)
+recode hv_okt (1993 1994 1999 2004 2005 2010 2011 2016 2021 2022 = 21) (1992 1995 1998 2000 2006 2009 2015 2017 2020 2023 = 22) (1990 1991 1996 1997 2001 2002 2003 2007 2008 2012 2013 2014 2018 2019 2024 2025 = 23)
+
+// Septembers andel av hverdagene i aug–okt (tilsvarer utfallet i (b))
+generate hvandel_sep = hv_sep / (hv_aug + hv_sep + hv_okt)
+
+## 3. Kontroll for hverdager
+
+Ukedagen julaften faller på bestemmer også hvor mange hverdager september har året etter. Planlagte
+fødsler (keisersnitt, igangsettinger) skjer mest på hverdager. **hvandel_sep** = septembers andel av
+hverdagene i august–oktober. Faller koeffisienten for fridager mye når denne er med, skyldes
+sammenhengen kalenderen og ikke jula.
+
+### 3a. Som 2b, kontrollert for hverdager
+regress sep fridager trend hvandel_sep if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |      6.565096 |  3 | 2.188365 |
+| Residual | 118174.488377 | 35 | 0.221969 |
+|    Total | 118181.053473 | 38 |  0.22198 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |   532400 |
+|   F(3, 35) | 8.129477 |
+|         R² | 0.000056 |
+| Justert R² |  0.00005 |
+|   Root MSE | 0.471136 |
+
+|             |     Coef. | Std.feil |         t |    P>|t| | [95% Konf. | intervall] |
+|-------------+-----------+----------+-----------+----------+------------+------------|
+|    fridager |  0.000472 | 0.000648 |  0.728329 | 0.471258 |  -0.000844 |   0.001788 |
+|       trend | -0.000293 | 0.000079 | -3.730318 | 0.000676 |  -0.000453 |  -0.000134 |
+| hvandel_sep |  0.111763 | 0.077459 |  1.442875 | 0.157946 |  -0.045486 |   0.269012 |
+|       Konst |  0.299603 |  0.02363 | 12.679093 |        0 |   0.251632 |   0.347574 |
+
+
+
+### 3b. Som 2c (fridager som kategorier), kontrollert for hverdager
+regress sep i.fridager trend hvandel_sep if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |      7.932932 |  6 | 1.322155 |
+| Residual | 118173.120542 | 35 | 0.221968 |
+|    Total | 118181.053473 | 41 |  0.22198 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |   532400 |
+|   F(6, 35) | 5.412373 |
+|         R² | 0.000067 |
+| Justert R² | 0.000056 |
+|   Root MSE | 0.471135 |
+
+|             |     Coef. | Std.feil |         t |    P>|t| | [95% Konf. | intervall] |
+|-------------+-----------+----------+-----------+----------+------------+------------|
+|    fridager | -0.003139 | 0.002949 | -1.064431 | 0.294422 |  -0.009126 |   0.002848 |
+|    fridager | -0.004318 |  0.00167 | -2.586313 |  0.01402 |  -0.007708 |  -0.000929 |
+|    fridager | -0.001066 | 0.002718 | -0.392359 | 0.697172 |  -0.006583 |   0.004451 |
+|    fridager |  0.000642 | 0.002461 |  0.260723 | 0.795834 |  -0.004354 |   0.005637 |
+|       trend | -0.000309 | 0.000069 | -4.471321 | 0.000078 |  -0.000449 |  -0.000169 |
+| hvandel_sep |  0.068626 | 0.110945 |  0.618562 |  0.54021 |  -0.156604 |   0.293856 |
+|       Konst |  0.316646 |   0.0349 |  9.073027 |        0 |   0.245796 |   0.387497 |
+
+
+
+generate jun = 0
+replace jun = 1 if fodemnd == 6
+generate hvandel_jun = hv_jun / (hv_mai + hv_jun + hv_jul)
+
+## 4. Placebotest: juni
+
+Andel født i juni blant fødsler i mai–juli. Barn født i juni er unnfanget i september, så jula kan
+ikke påvirke dem. **Forventning: ingen effekt av fridager.** Gir fridager utslag også her, er det
+kalenderen og ikke jula som virker.
+
+### 4a. Uten kontroll for hverdager
+regress jun fridager trend if fodemnd >= 5 & fodemnd <= 7, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |      2.796679 |  2 | 1.398339 |
+| Residual | 123142.642065 | 35 | 0.219972 |
+|    Total | 123145.438744 | 37 | 0.219976 |
+
+|            |     Verdi |
+|------------+-----------|
+| Antall Obs |    559811 |
+|   F(2, 35) | 11.029894 |
+|         R² |  0.000023 |
+| Justert R² |  0.000019 |
+|   Root MSE |  0.469012 |
+
+|          |     Coef. | Std.feil |          t |    P>|t| | [95% Konf. | intervall] |
+|----------+-----------+----------+------------+----------+------------+------------|
+| fridager | -0.000984 |  0.00047 |  -2.094027 | 0.043568 |  -0.001938 |   -0.00003 |
+|    trend |  0.000159 | 0.000055 |   2.883295 | 0.006687 |   0.000047 |    0.00027 |
+|    Konst |  0.327469 | 0.002353 | 139.160742 |        0 |   0.322691 |   0.332246 |
+
+
+
+### 4b. Kontrollert for hverdager (junis andel av hverdagene i mai–juli)
+regress jun fridager trend hvandel_jun if fodemnd >= 5 & fodemnd <= 7, cluster(juleaar)
+|    Kilde |            SS | df |       MS |
+|----------+---------------+----+----------|
+|   Modell |       4.08174 |  3 |  1.36058 |
+| Residual | 123141.357004 | 35 |  0.21997 |
+|    Total | 123145.438744 | 38 | 0.219976 |
+
+|            |    Verdi |
+|------------+----------|
+| Antall Obs |   559811 |
+|   F(3, 35) | 9.140196 |
+|         R² | 0.000033 |
+| Justert R² | 0.000028 |
+|   Root MSE |  0.46901 |
+
+|             |     Coef. | Std.feil |         t |    P>|t| | [95% Konf. | intervall] |
+|-------------+-----------+----------+-----------+----------+------------+------------|
+|    fridager | -0.000689 | 0.000428 | -1.609711 | 0.116445 |  -0.001557 |    0.00018 |
+|       trend |  0.000161 | 0.000053 |  3.055116 | 0.004285 |   0.000054 |   0.000267 |
+| hvandel_jun |  0.123902 |  0.04343 |  2.852936 | 0.007226 |   0.035735 |   0.212069 |
+|       Konst |  0.286048 | 0.014735 | 19.412501 |        0 |   0.256134 |   0.315962 |
+
+

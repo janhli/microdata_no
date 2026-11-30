@@ -1,0 +1,159 @@
+// =====================================================================
+// Julebarn: gir jul med mange fridager flere fødsler ni måneder senere?
+//
+// Hypotese: Når 24., 25., 26. og 31. desember og 1. januar faller på hverdager (= flere
+// fridager), unnfanges flere barn i jula. Det gir flere fødsler i september året etter.
+// (Unnfanget 25.12. + 266 dager ≈ 17. september.)
+//
+// Eksponering: antall av de fem dagene som faller på mandag–fredag (1–5), beregnet utenfor
+//              microdata for julene 1989–2024 og lagt inn som faste tall under.
+// Utfall:      om barnet er født i september
+//                (a) blant alle fødsler i året
+//                (b) blant fødsler i august–oktober (kontrollerer for årets størrelse og
+//                    den generelle sesongprofilen)
+// Populasjon:  barn født i Norge (fødeland 000) 1990–2025, hele landet (for statistisk styrke)
+//
+// Merk: Analysen gjøres på persondata. Microdata krever minst 1000 enheter i populasjonen og
+// minst 10 endrede enheter per generate/replace/recode, så et datasett med én rad per år går ikke.
+// Fridager er konstant innen fødselsår, så standardfeilene klynges på år.
+// Laget 2026-11-03
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+create-dataset fodte
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 199001 & faarmnd <= 202512
+
+// Bare født i Norge – innvandrere er født utenfor norsk jul
+import fdb/BEFOLKNING_FODELAND as fodeland
+keep if fodeland == '000'
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+
+// Julen som ligger ni måneder før en septemberfødsel
+generate juleaar = fodeaar - 1
+
+// Antall fridager på hverdager i jula juleaar (24/12, 25/12, 26/12, 31/12, 1/1)
+clone-variables juleaar -> fridager
+recode fridager (1990 1991 1996 1997 2001 2002 2003 2007 2008 2012 2013 2014 2018 2019 2024 = 5) (1992 1998 2009 2015 2020 = 4) (1989 1995 2000 2006 2017 2023 = 3) (1993 1999 2004 2010 2021 = 2) (1994 2005 2011 2016 2022 = 1)
+
+generate sep = 0
+replace sep = 1 if fodemnd == 9
+generate trend = fodeaar - 1990
+
+textblock
+# Julebarn: gir jul med mange fridager flere fødsler i september?
+
+Barn født i Norge 1990–2025. **Fridager** = hvor mange av 24., 25., 26. og 31. desember og 1. januar
+som falt på en hverdag i jula før (1–5). Barn unnfanget 1. juledag har termin rundt 17. september.
+endblock
+
+textblock
+## 1. Beskrivende
+
+### 1a. Antall fødsler per år og måned
+Rådata, kan eksporteres (flatten) for egen analyse.
+endblock
+tabulate fodeaar fodemnd, flatten
+
+textblock
+### 1b. Andel født i september, per år
+Gj.snitt = andel av årets fødsler som var i september.
+endblock
+tabulate fodeaar, summarize(sep) mean freq
+
+textblock
+### 1c. Andel født i september, etter antall fridager i jula før – alle fødsler i året
+endblock
+tabulate fridager, summarize(sep) mean freq
+
+textblock
+### 1d. Andel født i september, etter antall fridager – blant fødsler i august–oktober
+Det beste beskrivende målet: kontrollerer for årets størrelse og den vanlige sesongprofilen.
+endblock
+tabulate fridager if fodemnd >= 8 & fodemnd <= 10, summarize(sep) mean freq
+
+textblock
+### 1e. Søylediagram: andel født i september etter antall fridager (alle fødsler)
+endblock
+barchart (mean) sep, over(fridager)
+
+textblock
+## 2. Regresjon
+
+Lineær sannsynlighetsmodell. Utfall: født i september (0/1). Standardfeilene er klynget på år,
+fordi fridager er lik for alle født samme år. Koeffisienten for **fridager** = endring i andelen født i
+september per ekstra fridag (0,001 = 0,1 prosentpoeng). **trend** = år siden 1990.
+
+### 2a. Alle fødsler i året
+endblock
+regress sep fridager trend, cluster(juleaar)
+
+textblock
+### 2b. Fødsler i august–oktober (hovedmodell)
+endblock
+regress sep fridager trend if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+
+textblock
+### 2c. Som 2b, men fridager som kategorier (1 fridag = referanse)
+Øker effekten jevnt med flere fridager (dose-respons)?
+endblock
+regress sep i.fridager trend if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+
+// ---------------------------------------------------------------------
+// Resultat første kjøring (2026-11-03): fridager +0,09 prosentpoeng per dag (p = 0,06) i (b),
+// ingen dose-respons. Men ukedagen julaften faller på bestemmer også kalenderen året etter:
+// korrelasjonen mellom fridager og hverdager i september er 0,43. Planlagte fødsler (keisersnitt,
+// igangsettinger) skjer mest på hverdager. Kontrollen og placebotesten under tester dette.
+// ---------------------------------------------------------------------
+
+// Antall hverdager (man–fre) per måned og fødselsår, beregnet utenfor microdata
+clone-variables fodeaar -> hv_mai fodeaar -> hv_jun fodeaar -> hv_jul fodeaar -> hv_aug fodeaar -> hv_sep fodeaar -> hv_okt
+recode hv_mai (1992 1993 1998 1999 2004 2009 2010 2015 2020 2021 = 21) (1994 1997 2003 2005 2008 2011 2014 2016 2022 2025 = 22) (1990 1991 1995 1996 2000 2001 2002 2006 2007 2012 2013 2017 2018 2019 2023 2024 = 23)
+recode hv_jun (1991 1996 2002 2013 2019 2024 = 20) (1990 1997 2001 2003 2007 2008 2012 2014 2018 2025 = 21) (1992 1993 1994 1995 1998 1999 2000 2004 2005 2006 2009 2010 2011 2015 2016 2017 2020 2021 2022 2023 = 22)
+recode hv_jul (1994 1995 2000 2005 2006 2011 2016 2017 2022 2023 = 21) (1990 1993 1999 2001 2004 2007 2010 2012 2018 2021 = 22) (1991 1992 1996 1997 1998 2002 2003 2008 2009 2013 2014 2015 2019 2020 2024 2025 = 23)
+recode hv_aug (1992 1997 1998 2003 2008 2009 2014 2015 2020 2025 = 21) (1991 1993 1996 1999 2002 2004 2010 2013 2019 2021 2024 = 22) (1990 1994 1995 2000 2001 2005 2006 2007 2011 2012 2016 2017 2018 2022 2023 = 23)
+recode hv_sep (1990 2001 2007 2012 2018 = 20) (1991 1995 1996 2000 2002 2006 2013 2017 2019 2023 2024 = 21) (1992 1993 1994 1997 1998 1999 2003 2004 2005 2008 2009 2010 2011 2014 2015 2016 2020 2021 2022 2025 = 22)
+recode hv_okt (1993 1994 1999 2004 2005 2010 2011 2016 2021 2022 = 21) (1992 1995 1998 2000 2006 2009 2015 2017 2020 2023 = 22) (1990 1991 1996 1997 2001 2002 2003 2007 2008 2012 2013 2014 2018 2019 2024 2025 = 23)
+
+// Septembers andel av hverdagene i aug–okt (tilsvarer utfallet i (b))
+generate hvandel_sep = hv_sep / (hv_aug + hv_sep + hv_okt)
+
+textblock
+## 3. Kontroll for hverdager
+
+Ukedagen julaften faller på bestemmer også hvor mange hverdager september har året etter. Planlagte
+fødsler (keisersnitt, igangsettinger) skjer mest på hverdager. **hvandel_sep** = septembers andel av
+hverdagene i august–oktober. Faller koeffisienten for fridager mye når denne er med, skyldes
+sammenhengen kalenderen og ikke jula.
+
+### 3a. Som 2b, kontrollert for hverdager
+endblock
+regress sep fridager trend hvandel_sep if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+
+textblock
+### 3b. Som 2c (fridager som kategorier), kontrollert for hverdager
+endblock
+regress sep i.fridager trend hvandel_sep if fodemnd >= 8 & fodemnd <= 10, cluster(juleaar)
+
+generate jun = 0
+replace jun = 1 if fodemnd == 6
+generate hvandel_jun = hv_jun / (hv_mai + hv_jun + hv_jul)
+
+textblock
+## 4. Placebotest: juni
+
+Andel født i juni blant fødsler i mai–juli. Barn født i juni er unnfanget i september, så jula kan
+ikke påvirke dem. **Forventning: ingen effekt av fridager.** Gir fridager utslag også her, er det
+kalenderen og ikke jula som virker.
+
+### 4a. Uten kontroll for hverdager
+endblock
+regress jun fridager trend if fodemnd >= 5 & fodemnd <= 7, cluster(juleaar)
+
+textblock
+### 4b. Kontrollert for hverdager (junis andel av hverdagene i mai–juli)
+endblock
+regress jun fridager trend hvandel_jun if fodemnd >= 5 & fodemnd <= 7, cluster(juleaar)

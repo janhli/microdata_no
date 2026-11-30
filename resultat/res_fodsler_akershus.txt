@@ -1,0 +1,1618 @@
+// =====================================================================
+// Fødsler i Akershus 2021–2025 – kjennetegn ved mødrene
+//
+// Populasjon: barn født 2021-01 til og med 2025-12 der mor var bosatt i Akershus
+//             ved fødselen. Bosted ved fødsel = mors bosted 1.1. nærmest fødselen:
+//               født jan–jun år Y -> bosted 1.1.Y
+//               født jul–des år Y -> bosted 1.1.(Y+1)
+//             Kommunenumre fra Viken-perioden (30xx, 2020–2023) er omkodet til 32xx.
+//             Gran (3446) er regnet med, fordi kommunen overføres til Akershus i 2028.
+//
+// Kjennetegn målt ved fødselen (per fødsel):
+//   kommune, mors alder, paritet, fødemåned,
+//   utdanning (1.7. året før fødselen), arbeidsstyrkestatus (4. kvartal året før fødselen),
+//   samlivsstatus (BEFOLKNING_PARSTATUS 1.1. i fødselsåret),
+//   likekjønnede par (gift med kvinne og/eller medmor registrert som barnets andre forelder)
+//   yrkesinntekt og lavinntekt EU-60 (året før fødselsåret), yrke (STYRK08, året før),
+//   foreldrepenger (fødselsåret + året etter, t.o.m. 2024), botid ved fødselen (innvandrere),
+//   introduksjonsprogram i forhold til fødselen
+// Faste kjennetegn ved mor: innvandringskategori, landbakgrunn, innvandringsgrunn
+//
+// To analyseenheter:
+//   - barn: én rad per fødsel (hovedtabellene)
+//   - mor:  én rad per kvinne med minst én fødsel i Akershus i perioden
+//
+// Variabler: se metadata/variabler.csv eller https://microdata.no/discovery/variables
+// Laget 2026-11-03
+// =====================================================================
+
+// Versjon 57 er siste tilgjengelige i analysemiljøet (nov. 2026)
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Alle barn født 2021–2025, koblet til mor
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202101 & faarmnd <= 202512
+
+// fnr_mor er pseudonymisert og kan bare brukes i by() og merge ... on (ikke i if/sysmiss).
+// Barn uten registrert mor får ingen mors-opplysninger og faller bort i bostedsfilteret (steg 3).
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+// Barnets andre forelder (far eller medmor) – brukes til å finne barn med to mødre
+import fdb/BEFOLKNING_FAR_FNR as fnr_far
+
+// Barnets nummer i rekken av barn mor har født (1 = førstefødt)
+import fdb/BEFOLKNING_PARITET as paritet
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+
+// År for bostedsmålingen (1.1. nærmest fødselen)
+generate refaar = fodeaar
+replace refaar = fodeaar + 1 if fodemnd >= 7
+
+// ---------------------------------------------------------------------
+// 2. Mødrene til disse barna (uansett bosted)
+// ---------------------------------------------------------------------
+create-dataset mor
+import fdb/BEFOLKNING_KJOENN as kjonn, values("2")
+
+clone-dataset barn barn_tmp
+use barn_tmp
+collapse (count) faarmnd -> ant_fodsler_norge, by(fnr_mor)
+merge ant_fodsler_norge into mor
+delete-dataset barn_tmp
+
+use mor
+drop if sysmiss(ant_fodsler_norge)
+
+// --- Bosted 1.1.2021–1.1.2026 ---
+for aar in 2021 : 2026
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+// --- Utdanning 1.7.2020–1.7.2024 (NUDB_BU går til 2024-08-01) ---
+for aar in 2020 : 2024
+let dato = $aar ++ "-07-01"
+let var = utd ++ $aar
+import fdb/NUDB_BU $dato as $var
+let dato = $aar ++ "-07-01"
+let var = utd ++ $aar
+import fdb/NUDB_BU $dato as $var
+let dato = $aar ++ "-07-01"
+let var = utd ++ $aar
+import fdb/NUDB_BU $dato as $var
+let dato = $aar ++ "-07-01"
+let var = utd ++ $aar
+import fdb/NUDB_BU $dato as $var
+let dato = $aar ++ "-07-01"
+let var = utd ++ $aar
+import fdb/NUDB_BU $dato as $var
+end
+
+// --- Arbeidsstyrkestatus 4. kvartal 2020–2024 ---
+for aar in 2020 : 2024
+let dato = $aar ++ "-11-16"
+let var = status ++ $aar
+import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = status ++ $aar
+import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = status ++ $aar
+import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = status ++ $aar
+import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = status ++ $aar
+import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+end
+
+// --- Parstatus 1.1.2021–1.1.2025 (variabelen går til 2025-01-01) ---
+for aar in 2021 : 2025
+let dato = $aar ++ "-01-01"
+let var = par ++ $aar
+import fdb/BEFOLKNING_PARSTATUS $dato as $var
+let dato = $aar ++ "-01-01"
+let var = par ++ $aar
+import fdb/BEFOLKNING_PARSTATUS $dato as $var
+let dato = $aar ++ "-01-01"
+let var = par ++ $aar
+import fdb/BEFOLKNING_PARSTATUS $dato as $var
+let dato = $aar ++ "-01-01"
+let var = par ++ $aar
+import fdb/BEFOLKNING_PARSTATUS $dato as $var
+let dato = $aar ++ "-01-01"
+let var = par ++ $aar
+import fdb/BEFOLKNING_PARSTATUS $dato as $var
+end
+
+// --- Yrkesinntekt (lønn + næring, inkl. syke- og foreldrepenger) 2020–2024 ---
+// 0 og uoppgitt er utelatt i variabelen, dvs. missing = ingen yrkesinntekt (eller ikke bosatt 31.12.)
+for aar in 2020 : 2024
+let dato = $aar ++ "-12-31"
+let var = yrk ++ $aar
+import fdb/INNTEKT_WYRKINNT $dato as $var
+let dato = $aar ++ "-12-31"
+let var = yrk ++ $aar
+import fdb/INNTEKT_WYRKINNT $dato as $var
+let dato = $aar ++ "-12-31"
+let var = yrk ++ $aar
+import fdb/INNTEKT_WYRKINNT $dato as $var
+let dato = $aar ++ "-12-31"
+let var = yrk ++ $aar
+import fdb/INNTEKT_WYRKINNT $dato as $var
+let dato = $aar ++ "-12-31"
+let var = yrk ++ $aar
+import fdb/INNTEKT_WYRKINNT $dato as $var
+end
+
+// --- Foreldrepenger (inkl. svangerskapspenger) 2021–2024 ---
+for aar in 2021 : 2024
+let dato = $aar ++ "-12-31"
+let var = fp ++ $aar
+import fdb/INNTEKT_FORELDREPENGER $dato as $var
+let dato = $aar ++ "-12-31"
+let var = fp ++ $aar
+import fdb/INNTEKT_FORELDREPENGER $dato as $var
+let dato = $aar ++ "-12-31"
+let var = fp ++ $aar
+import fdb/INNTEKT_FORELDREPENGER $dato as $var
+let dato = $aar ++ "-12-31"
+let var = fp ++ $aar
+import fdb/INNTEKT_FORELDREPENGER $dato as $var
+end
+
+// --- Yrke (STYRK08) for lønnstakere, 4. kvartal 2020–2024 ---
+for aar in 2020 : 2024
+let dato = $aar ++ "-11-16"
+let var = styrk ++ $aar
+import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = styrk ++ $aar
+import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = styrk ++ $aar
+import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = styrk ++ $aar
+import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+let dato = $aar ++ "-11-16"
+let var = styrk ++ $aar
+import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+end
+
+// --- Faste kjennetegn ---
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as mor_faarmnd
+// Første oppholdsdato i Norge (YYYYMMDD) – til botid for innvandrere
+import fdb/BEFOLKNING_FORSTDATO as mor_forstdato
+
+import fdb/BEFOLKNING_INVKAT as invkat
+generate innvkat = '3'
+replace innvkat = '1' if invkat == 'B'
+replace innvkat = '2' if invkat == 'C'
+replace innvkat = '9' if sysmiss(invkat)
+define-labels innvkattxt '1' 'Innvandrer' '2' 'Norskfødt med innvandrerforeldre' '3' 'Øvrig befolkning' '9' 'Ukjent'
+assign-labels innvkat innvkattxt
+
+// Statsborgerskap finnes bare i a-ordningen (lønnstakere), derfor brukes landbakgrunn
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+destring landbak
+recode landbak (111 120 138 139 140 148 155 156 159/164 = 2) (101/141 144/158 = 1) (203/393 = 3) (143 404/578 = 4) (612 684 = 5) (601/775 = 6) (802/840 = 7) (980 = 8) (990 = 9)
+define-labels vregion 0 'Norge' 1 'EU/EØS' 2 'Europa utenom EU/EØS' 3 'Afrika' 4 'Asia med Tyrkia' 5 'Nord-Amerika' 6 'Sør- og Mellom-Amerika' 7 'Oseania' 8 'Statsløse' 9 'Uoppgitt'
+assign-labels landbak vregion
+
+// Innvandringsgrunn: kun førstegangsinnvandrere fra ikke-nordiske land, 1990–
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+replace inngrunn = 'IR' if sysmiss(inngrunn)
+define-labels inngrunntxt 'ARB' 'Arbeid' 'FAM' 'Familie' 'FLU' 'Flukt' 'UTD' 'Utdanning' 'ANN' 'Annet' 'UKJ' 'Ukjent' 'IR' 'Ikke relevant (ikke innvandrer / nordisk / før 1990)'
+assign-labels inngrunn inngrunntxt
+
+// --- Lavinntekt (EU-60) 2020–2024 ---
+// Median beregnes for hele befolkningen i privathusholdninger (eks. studenthusholdninger) hvert år.
+// Lavinntekt = husholdningsinntekt etter skatt per forbruksenhet under 60 % av medianen.
+for aar in 2020 : 2024
+let dato = $aar ++ "-12-31"
+let ivar = ies ++ $aar
+let lvar = lav ++ $aar
+create-dataset hushinnt
+import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+keep if privhush == '1'
+drop if sysmiss($ivar)
+generate alle = 1
+aggregate (median) $ivar -> median_ies, by(alle)
+generate $lvar = 0
+replace $lvar = 1 if $ivar < 0.6 * median_ies
+merge $ivar $lvar into mor
+delete-dataset hushinnt
+let dato = $aar ++ "-12-31"
+let ivar = ies ++ $aar
+let lvar = lav ++ $aar
+create-dataset hushinnt
+import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+keep if privhush == '1'
+drop if sysmiss($ivar)
+generate alle = 1
+aggregate (median) $ivar -> median_ies, by(alle)
+generate $lvar = 0
+replace $lvar = 1 if $ivar < 0.6 * median_ies
+merge $ivar $lvar into mor
+delete-dataset hushinnt
+let dato = $aar ++ "-12-31"
+let ivar = ies ++ $aar
+let lvar = lav ++ $aar
+create-dataset hushinnt
+import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+keep if privhush == '1'
+drop if sysmiss($ivar)
+generate alle = 1
+aggregate (median) $ivar -> median_ies, by(alle)
+generate $lvar = 0
+replace $lvar = 1 if $ivar < 0.6 * median_ies
+merge $ivar $lvar into mor
+delete-dataset hushinnt
+let dato = $aar ++ "-12-31"
+let ivar = ies ++ $aar
+let lvar = lav ++ $aar
+create-dataset hushinnt
+import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+keep if privhush == '1'
+drop if sysmiss($ivar)
+generate alle = 1
+aggregate (median) $ivar -> median_ies, by(alle)
+generate $lvar = 0
+replace $lvar = 1 if $ivar < 0.6 * median_ies
+merge $ivar $lvar into mor
+delete-dataset hushinnt
+let dato = $aar ++ "-12-31"
+let ivar = ies ++ $aar
+let lvar = lav ++ $aar
+create-dataset hushinnt
+import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+keep if privhush == '1'
+drop if sysmiss($ivar)
+generate alle = 1
+aggregate (median) $ivar -> median_ies, by(alle)
+generate $lvar = 0
+replace $lvar = 1 if $ivar < 0.6 * median_ies
+merge $ivar $lvar into mor
+delete-dataset hushinnt
+end
+
+// --- Introduksjonsprogram: første start og siste stopp for mottak av introduksjonsstønad ---
+create-dataset introdata
+// Dekning 2005-01-01 til 2024-12-01 (månedlige data, første i måneden) – sluttdato må ligge innenfor
+import-event fdb/INTROSTFDT_MOTTAK 2005-01-01 to 2024-12-01 as intro
+collapse (min) START@intro -> intro_start (max) STOP@intro -> intro_stopp, by(PERSONID_1)
+merge intro_start intro_stopp into mor
+delete-dataset introdata
+
+use mor
+
+// ---------------------------------------------------------------------
+// 3. Koble mors opplysninger til hver fødsel og velg verdi ved fødselen
+// ---------------------------------------------------------------------
+merge bo2021 bo2022 bo2023 bo2024 bo2025 bo2026 utd2020 utd2021 utd2022 utd2023 utd2024 status2020 status2021 status2022 status2023 status2024 par2021 par2022 par2023 par2024 par2025 mor_faarmnd innvkat landbak inngrunn into barn on fnr_mor
+merge yrk2020 yrk2021 yrk2022 yrk2023 yrk2024 fp2021 fp2022 fp2023 fp2024 styrk2020 styrk2021 styrk2022 styrk2023 styrk2024 ies2020 ies2021 ies2022 ies2023 ies2024 lav2020 lav2021 lav2022 lav2023 lav2024 mor_forstdato intro_start intro_stopp into barn on fnr_mor
+use barn
+
+// Bosted ved fødselen
+generate kommune = '0000'
+for aar in 2021 : 2026
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+let var = bo ++ $aar
+replace kommune = $var if refaar == $aar
+end
+
+// Viken-numre (2020–2023) -> Akershus-numre (fra 2024)
+recode kommune ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('302//...
+
+generate fylke = substr(kommune,1,2)
+// Gran overføres til Akershus i 2028 og regnes med her
+replace fylke = '32' if kommune == '3446'
+keep if fylke == '32'
+
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' '3200' 'Ukjent kommune i Akershus'
+assign-labels kommune komtxt
+
+// Kjønn på barnets andre forelder (fnr_far). Kvinne = medmor, dvs. barnet har to mødre.
+// Pseudonymet kan ikke testes direkte, så kjønnet hentes via merge ... on fnr_far.
+create-dataset personer_kjonn
+import fdb/BEFOLKNING_KJOENN as kjonn_forelder2
+merge kjonn_forelder2 into barn on fnr_far
+delete-dataset personer_kjonn
+use barn
+
+generate forelder2 = '9'
+replace forelder2 = '1' if kjonn_forelder2 == '1'
+replace forelder2 = '2' if kjonn_forelder2 == '2'
+define-labels forelder2txt '1' 'Far' '2' 'Medmor (to mødre)' '9' 'Ingen registrert forelder 2'
+assign-labels forelder2 forelder2txt
+
+// Utdanning, arbeidsstatus, inntekt, lavinntekt og yrke året før fødselsåret
+generate utd = '0'
+generate status = '0'
+generate styrk = '0'
+generate yrkinnt = 0
+generate ies = 0
+generate lav = 0
+for aar in 2021 : 2025
+let fjor = $aar - 1
+let uvar = utd ++ $fjor
+let svar = status ++ $fjor
+let yvar = yrk ++ $fjor
+let kvar = styrk ++ $fjor
+let ivar = ies ++ $fjor
+let lvar = lav ++ $fjor
+replace utd = $uvar if fodeaar == $aar
+replace status = $svar if fodeaar == $aar
+replace yrkinnt = $yvar if fodeaar == $aar
+replace styrk = $kvar if fodeaar == $aar
+replace ies = $ivar if fodeaar == $aar
+replace lav = $lvar if fodeaar == $aar
+let fjor = $aar - 1
+let uvar = utd ++ $fjor
+let svar = status ++ $fjor
+let yvar = yrk ++ $fjor
+let kvar = styrk ++ $fjor
+let ivar = ies ++ $fjor
+let lvar = lav ++ $fjor
+replace utd = $uvar if fodeaar == $aar
+replace status = $svar if fodeaar == $aar
+replace yrkinnt = $yvar if fodeaar == $aar
+replace styrk = $kvar if fodeaar == $aar
+replace ies = $ivar if fodeaar == $aar
+replace lav = $lvar if fodeaar == $aar
+let fjor = $aar - 1
+let uvar = utd ++ $fjor
+let svar = status ++ $fjor
+let yvar = yrk ++ $fjor
+let kvar = styrk ++ $fjor
+let ivar = ies ++ $fjor
+let lvar = lav ++ $fjor
+replace utd = $uvar if fodeaar == $aar
+replace status = $svar if fodeaar == $aar
+replace yrkinnt = $yvar if fodeaar == $aar
+replace styrk = $kvar if fodeaar == $aar
+replace ies = $ivar if fodeaar == $aar
+replace lav = $lvar if fodeaar == $aar
+let fjor = $aar - 1
+let uvar = utd ++ $fjor
+let svar = status ++ $fjor
+let yvar = yrk ++ $fjor
+let kvar = styrk ++ $fjor
+let ivar = ies ++ $fjor
+let lvar = lav ++ $fjor
+replace utd = $uvar if fodeaar == $aar
+replace status = $svar if fodeaar == $aar
+replace yrkinnt = $yvar if fodeaar == $aar
+replace styrk = $kvar if fodeaar == $aar
+replace ies = $ivar if fodeaar == $aar
+replace lav = $lvar if fodeaar == $aar
+let fjor = $aar - 1
+let uvar = utd ++ $fjor
+let svar = status ++ $fjor
+let yvar = yrk ++ $fjor
+let kvar = styrk ++ $fjor
+let ivar = ies ++ $fjor
+let lvar = lav ++ $fjor
+replace utd = $uvar if fodeaar == $aar
+replace status = $svar if fodeaar == $aar
+replace yrkinnt = $yvar if fodeaar == $aar
+replace styrk = $kvar if fodeaar == $aar
+replace ies = $ivar if fodeaar == $aar
+replace lav = $lvar if fodeaar == $aar
+end
+
+// Foreldrepenger i fødselsåret eller året etter (data t.o.m. 2024)
+generate fp = 0
+for aar in 2021 : 2024
+let fvar = fp ++ $aar
+replace fp = fp + $fvar if (fodeaar == $aar | fodeaar + 1 == $aar) & $fvar > 0
+let fvar = fp ++ $aar
+replace fp = fp + $fvar if (fodeaar == $aar | fodeaar + 1 == $aar) & $fvar > 0
+let fvar = fp ++ $aar
+replace fp = fp + $fvar if (fodeaar == $aar | fodeaar + 1 == $aar) & $fvar > 0
+let fvar = fp ++ $aar
+replace fp = fp + $fvar if (fodeaar == $aar | fodeaar + 1 == $aar) & $fvar > 0
+end
+
+// --- Høyeste fullførte utdanning (første siffer i NUS-koden) ---
+generate utd1 = substr(utd,1,1)
+generate utdniv = '1'
+replace utdniv = '2' if utd1 == '1' | utd1 == '2'
+replace utdniv = '3' if utd1 == '3' | utd1 == '4'
+replace utdniv = '4' if utd1 == '5'
+replace utdniv = '5' if utd1 == '6'
+replace utdniv = '6' if utd1 == '7' | utd1 == '8'
+define-labels utdnivtxt '1' 'Uoppgitt / ingen' '2' 'Grunnskole' '3' 'Videregående' '4' 'Fagskole' '5' 'UH kort (til og med 4 år)' '6' 'UH lang (over 4 år) og forsker'
+assign-labels utdniv utdnivtxt
+
+// --- Arbeidsstyrkestatus (koder fra metadata/kodelister.csv) ---
+generate status4 = substr(status,1,4)
+generate arbstatus = '8'
+replace arbstatus = '1' if status4 == '0808' | status4 == '0816' | status4 == '0832' | status4 == '1608'
+replace arbstatus = '2' if status4 == '2408'
+replace arbstatus = '3' if status4 == '3208' | status4 == '3216' | status4 == '3240' | status4 == '4816'
+replace arbstatus = '4' if status4 == '4008'
+replace arbstatus = '5' if status4 == '4848' | status4 == '4864'
+replace arbstatus = '6' if status4 == '5616' | status4 == '5632'
+replace arbstatus = '7' if status4 == '3224' | status4 == '4808' | status4 == '5608' | status4 == '5624' | status4 == '5640' | status4 == '6408' | status4 == '6416' | status4 == '6424' | status4 == '6432'
+define-labels arbstatustxt '1' 'Sysselsatt' '2' 'Registrert ledig' '3' 'Arbeidsmarkedstiltak' '4' 'Under utdanning' '5' 'AAP/uføretrygd' '6' 'AFP/alderspensjon' '7' 'Andre (dagpenger, sykepenger, stønader mv.)' '8' 'Ukjent / ikke bosatt'
+assign-labels arbstatus arbstatustxt
+
+// --- Yrkesinntekt året før fødselsåret (løpende kroner) ---
+// Manglende verdi = ingen yrkesinntekt eller ikke bosatt 31.12. året før
+generate inntgr = '0'
+replace inntgr = '1' if yrkinnt > 0
+replace inntgr = '2' if yrkinnt >= 200000
+replace inntgr = '3' if yrkinnt >= 400000
+replace inntgr = '4' if yrkinnt >= 600000
+replace inntgr = '5' if yrkinnt >= 800000
+replace inntgr = '0' if sysmiss(yrkinnt)
+define-labels inntgrtxt '0' 'Ingen / ikke registrert' '1' 'Under 200 000' '2' '200 000–399 999' '3' '400 000–599 999' '4' '600 000–799 999' '5' '800 000 og over'
+assign-labels inntgr inntgrtxt
+
+// --- Lavinntekt (EU-60) året før fødselsåret ---
+generate lavinnt = '9'
+replace lavinnt = '0' if lav == 0
+replace lavinnt = '1' if lav == 1
+define-labels lavinnttxt '0' 'Ikke lavinntekt' '1' 'Lavinntekt (EU-60)' '9' 'Ukjent / ikke i privathusholdning'
+assign-labels lavinnt lavinnttxt
+
+// --- Foreldrepenger (sjekk mot arbeidstilknytning) ---
+generate fpgr = '0'
+replace fpgr = '1' if fp > 0
+replace fpgr = '9' if fodeaar == 2025
+define-labels fpgrtxt '0' 'Nei (trolig engangsstønad)' '1' 'Ja, foreldrepenger' '9' 'Ikke tilgjengelig (født 2025)'
+assign-labels fpgr fpgrtxt
+
+// --- Yrke (STYRK08, 1 siffer), lønnstakere året før fødselsåret ---
+generate yrke = substr(styrk,1,1)
+replace yrke = 'X' if sysmiss(styrk)
+define-labels yrketxt '0' 'Militære / uoppgitt' '1' 'Ledere' '2' 'Akademiske yrker' '3' 'Høyskoleyrker' '4' 'Kontoryrker' '5' 'Salgs- og serviceyrker' '6' 'Bønder, fiskere mv.' '7' 'Håndverkere' '8' 'Operatører, sjåfører mv.' '9' 'Renholdere, hjelpearbeidere mv.' 'X' 'Ikke lønnstaker'
+assign-labels yrke yrketxt
+
+// --- Botid i Norge ved fødselen (bare innvandrere) ---
+generate botid = fodeaar - int(mor_forstdato/10000) if innvkat == '1'
+generate botidgr = '0'
+replace botidgr = '1' if innvkat == '1' & botid < 2
+replace botidgr = '2' if innvkat == '1' & botid >= 2
+replace botidgr = '3' if innvkat == '1' & botid >= 5
+replace botidgr = '4' if innvkat == '1' & botid >= 10
+replace botidgr = '9' if innvkat == '1' & sysmiss(botid)
+define-labels botidgrtxt '0' 'Ikke innvandrer' '1' 'Under 2 år' '2' '2–4 år' '3' '5–9 år' '4' '10 år eller mer' '9' 'Ukjent'
+assign-labels botidgr botidgrtxt
+
+// --- Introduksjonsprogram (introduksjonsstønad) i forhold til fødselen ---
+// Data går t.o.m. 2024-12; for fødsler i 2025 er "startet etter" ikke observerbart
+generate fodsdato = date(fodeaar, fodemnd, 15)
+generate introgr = '0'
+replace introgr = '1' if intro_start <= fodsdato & (intro_stopp >= fodsdato | sysmiss(intro_stopp))
+replace introgr = '2' if intro_stopp < fodsdato
+replace introgr = '3' if intro_start > fodsdato
+replace introgr = '0' if sysmiss(intro_start)
+define-labels introgrtxt '0' 'Ikke deltatt (2005–2024)' '1' 'I programmet ved fødselen' '2' 'Avsluttet før fødselen' '3' 'Startet etter fødselen'
+assign-labels introgr introgrtxt
+
+// --- Parstatus 1.1. i fødselsåret (før fødselen) ---
+generate parst = '0'
+for aar in 2021 : 2025
+let pvar = par ++ $aar
+replace parst = $pvar if fodeaar == $aar
+let pvar = par ++ $aar
+replace parst = $pvar if fodeaar == $aar
+let pvar = par ++ $aar
+replace parst = $pvar if fodeaar == $aar
+let pvar = par ++ $aar
+replace parst = $pvar if fodeaar == $aar
+let pvar = par ++ $aar
+replace parst = $pvar if fodeaar == $aar
+end
+generate samliv = '9'
+replace samliv = '1' if parst == '1' | parst == '2'
+replace samliv = '2' if parst == '3' | parst == '5' | parst == '6' | parst == '7' | parst == 'u' | parst == 'p'
+replace samliv = '3' if parst == '0'
+replace samliv = '4' if parst == '8'
+define-labels samlivtxt '1' 'Gift / registrert partner' '2' 'Samboer' '3' 'Ikke i par (enslig)' '4' 'Bor som barn hos foreldre' '9' 'Ukjent / ikke bosatt 1.1.'
+assign-labels samliv samlivtxt
+
+// Likekjønnet par: gift/registrert partner i likekjønnet par (PARSTATUS 2) eller medmor registrert.
+// Medmor trengs fordi likekjønnede samboere ikke finnes i PARSTATUS.
+generate likekjonn = '0'
+replace likekjonn = '1' if parst == '2' | forelder2 == '2'
+define-labels jntxt '0' 'Nei' '1' 'Ja'
+assign-labels likekjonn jntxt
+
+// --- Mors alder ved fødselen (år-basert) ---
+generate mor_alder_fodsel = fodeaar - int(mor_faarmnd/100)
+generate aldgr = '1'
+replace aldgr = '2' if mor_alder_fodsel >= 20
+replace aldgr = '3' if mor_alder_fodsel >= 25
+replace aldgr = '4' if mor_alder_fodsel >= 30
+replace aldgr = '5' if mor_alder_fodsel >= 35
+replace aldgr = '6' if mor_alder_fodsel >= 40
+replace aldgr = '9' if sysmiss(mor_alder_fodsel)
+define-labels aldgrtxt '1' 'Under 20' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40 og over' '9' 'Ukjent'
+assign-labels aldgr aldgrtxt
+
+// --- Paritet ---
+generate paritetgr = '4'
+replace paritetgr = '1' if paritet == 1
+replace paritetgr = '2' if paritet == 2
+replace paritetgr = '3' if paritet == 3
+replace paritetgr = '9' if sysmiss(paritet)
+define-labels paritettxt '1' 'Første barn' '2' 'Andre barn' '3' 'Tredje barn' '4' 'Fjerde eller senere' '9' 'Ukjent'
+assign-labels paritetgr paritettxt
+
+// ---------------------------------------------------------------------
+// 4. Mødre med minst én fødsel i Akershus i perioden
+// ---------------------------------------------------------------------
+// Antall barn per mor, og første og siste fødsel (månedsnummer: år*12 + måned)
+generate fodmnr = fodeaar*12 + fodemnd
+clone-dataset barn barn_tmp
+use barn_tmp
+clone-variables fodmnr -> fodmnr_siste
+collapse (count) fodmnr -> ant_fodsler (min) fodmnr -> forste_mnr (max) fodmnr_siste -> siste_mnr, by(fnr_mor)
+merge ant_fodsler forste_mnr siste_mnr into mor
+delete-dataset barn_tmp
+
+use mor
+drop if sysmiss(ant_fodsler)
+
+// Flere barn i perioden. NB: tvillinger telles som to barn med 0 måneder mellom.
+// ant_fodsler teller bare barn født mens mor bodde i Akershus; ant_fodsler_norge teller alle.
+generate flere_barn = '1'
+replace flere_barn = '2' if ant_fodsler >= 2
+define-labels flere_barntxt '1' 'Ett barn' '2' 'To eller flere barn'
+assign-labels flere_barn flere_barntxt
+
+generate mnd_mellom = siste_mnr - forste_mnr if ant_fodsler >= 2
+generate tvilling = '0'
+replace tvilling = '1' if ant_fodsler >= 2 & mnd_mellom == 0
+define-labels tvillingtxt '0' 'Nei' '1' 'Bare tvillinger/flerlinger (0 mnd mellom)'
+assign-labels tvilling tvillingtxt
+
+# Fødsler i Akershus 2021–2025 – kjennetegn ved mødrene
+
+Barn født januar 2021 – desember 2025 der mor var bosatt i Akershus, inkludert Gran, ved fødselen (bosted 1.1.
+nærmest fødselen). Del A teller **kvinner** (én rad per mor), del B–I teller **fødsler** (én rad per barn).
+Kjennetegn som utdanning, arbeid og inntekt er målt **året før** fødselsåret.
+
+Alle tall er støylagt av microdata (±5), så små celler kan gi prosenter som ikke summerer til 100.
+«–» = ingen observasjoner (eller prikket).
+
+## A. Mødrene (én rad per kvinne)
+
+### A1. Antall kvinner etter hvor mange barn de fikk i Akershus i perioden
+Tvillinger telles som to barn.
+tabulate ant_fodsler, missing
+| ant_fodsler |       |
+|-------------+-------|
+|           1 | 23764 |
+|           2 |  5244 |
+|           3 |   228 |
+|       Total | 29228 |
+
+
+
+### A2. Antall kvinner: barn født i Akershus (rader) mot alle barn født i Norge i perioden (kolonner)
+Tall utenfor diagonalen = kvinnen fikk også barn mens hun bodde utenfor Akershus.
+tabulate ant_fodsler ant_fodsler_norge, missing
+| ant_fodsler |     1 |    2 |   3 | 4 | Total |
+|-------------+-------+------+-----+---+-------|
+|           1 | 21422 | 2275 |  59 | 5 | 23764 |
+|           2 |     - | 5153 |  82 | 6 |  5244 |
+|           3 |     - |    - | 228 | - |   228 |
+|       Total | 21422 | 7430 | 362 | 5 | 29228 |
+
+
+
+### A3. Kvinner med to eller flere barn i perioden: var alle barna tvillinger/flerlinger?
+Antall kvinner. «Ja» = alle barna født i samme måned.
+tabulate tvilling if ant_fodsler >= 2
+|                                      tvilling |      |
+|-----------------------------------------------+------|
+|                                       0 - Nei | 5065 |
+| 1 - Bare tvillinger/flerlinger (0 mnd mellom) |  405 |
+|                                         Total | 5464 |
+
+
+
+### A4. Måneder mellom første og siste fødsel (kvinner med to eller flere fødsler, uten tvillinger)
+summarize mnd_mellom if mnd_mellom > 0
+|   Variabel |          Gj.snitt |         Std.avvik | Antall | 1% | 25% | 50% |                75% | 99% |
+|------------+-------------------+-------------------+--------+----+-----+-----+--------------------+-----|
+| mnd_mellom | 29.32391304347826 | 9.522646061146999 |   5061 | 12 |  22 |  28 | 35.559999999999995 |  54 |
+
+
+histogram mnd_mellom if mnd_mellom > 0, discrete
+
+### A5. Antall kvinner etter innvandringskategori
+tabulate innvkat, missing
+|                              innvkat |       |
+|--------------------------------------+-------|
+|                       1 - Innvandrer | 10468 |
+| 2 - Norskfødt med innvandrerforeldre |  1342 |
+|                 3 - Øvrig befolkning | 17425 |
+|                                Total | 29228 |
+
+
+
+### A6. Antall kvinner etter landbakgrunn (verdensregion)
+tabulate landbak, missing
+|                    landbak |       |
+|----------------------------+-------|
+|                  0 - Norge | 13890 |
+|                 1 - EU/EØS |  5642 |
+|   2 - Europa utenom EU/EØS |  1748 |
+|                 3 - Afrika |  1818 |
+|        4 - Asia med Tyrkia |  5132 |
+|           5 - Nord-Amerika |   515 |
+| 6 - Sør- og Mellom-Amerika |   442 |
+|                7 - Oseania |    50 |
+|                      Total | 29228 |
+
+
+
+### A7. Antall kvinner etter innvandringsgrunn
+«Ikke relevant» = ikke innvandrer, nordisk statsborger eller kom før 1990.
+tabulate inngrunn, missing
+|                                                  inngrunn |       |
+|-----------------------------------------------------------+-------|
+|                                               ANN - Annet |    58 |
+|                                              ARB - Arbeid |  2290 |
+|                                             FAM - Familie |  4485 |
+|                                               FLU - Flukt |  1747 |
+| IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) | 19798 |
+|                                           UTD - Utdanning |   851 |
+|                                                     Total | 29228 |
+
+
+
+### A8. Antall kvinner etter landbakgrunn og innvandringskategori
+«Øvrig befolkning» med utenlandsk landbakgrunn = født i Norge med én utenlandsfødt forelder o.l.
+tabulate landbak innvkat, missing
+|                    landbak | 1 - Innvandrer | 2 - Norskfødt med innvandrerforeldre | 3 - Øvrig befolkning | Total |
+|----------------------------+----------------+--------------------------------------+----------------------+-------|
+|                  0 - Norge |              - |                                    - |                13890 | 13890 |
+|                 1 - EU/EØS |           3520 |                                   68 |                 2052 |  5642 |
+|   2 - Europa utenom EU/EØS |           1337 |                                   77 |                  330 |  1748 |
+|                 3 - Afrika |           1543 |                                  117 |                  155 |  1818 |
+|        4 - Asia med Tyrkia |           3674 |                                 1048 |                  407 |  5132 |
+|           5 - Nord-Amerika |            106 |                                    - |                  402 |   515 |
+| 6 - Sør- og Mellom-Amerika |            261 |                                   19 |                  160 |   442 |
+|                7 - Oseania |             22 |                                    - |                   21 |    50 |
+|                      Total |          10468 |                                 1342 |                17425 | 29228 |
+
+
+
+### A9. Andel kvinner med to eller flere barn i perioden, etter innvandringskategori (radprosent)
+Merk: kvinner som fikk sitt første barn sent i perioden, har hatt kort tid til å få et barn til.
+tabulate innvkat flere_barn, missing rowpct
+|                              innvkat |      1 - Ett barn | 2 - To eller flere barn | Total |
+|--------------------------------------+-------------------+-------------------------+-------|
+|                       1 - Innvandrer | 84.77264042797096 |      15.208253725640047 |   100 |
+| 2 - Norskfødt med innvandrerforeldre | 79.35916542473919 |      21.087928464977644 |   100 |
+|                 3 - Øvrig befolkning |  79.3974175035868 |      20.591104734576756 |   100 |
+|                                Total | 81.30559737238265 |      18.718352264951417 |   100 |
+
+
+
+### A10. Andel kvinner med to eller flere barn i perioden, etter landbakgrunn (radprosent)
+tabulate landbak flere_barn, missing rowpct
+|                    landbak |      1 - Ett barn | 2 - To eller flere barn | Total |
+|----------------------------+-------------------+-------------------------+-------|
+|                  0 - Norge |  79.3016558675306 |      20.719942404607632 |   100 |
+|                 1 - EU/EØS | 83.33924140375753 |      16.802552286423253 |   100 |
+|   2 - Europa utenom EU/EØS | 83.23798627002289 |      16.361556064073227 |   100 |
+|                 3 - Afrika | 81.07810781078108 |      19.251925192519252 |   100 |
+|        4 - Asia med Tyrkia | 83.98285268901013 |      15.841777084957132 |   100 |
+|           5 - Nord-Amerika |  79.6116504854369 |      20.776699029126213 |   100 |
+| 6 - Sør- og Mellom-Amerika | 81.67420814479638 |        16.5158371040724 |   100 |
+|                7 - Oseania |                86 |                      20 |   100 |
+|                      Total | 81.30559737238265 |      18.718352264951417 |   100 |
+
+
+
+### A11. Andel kvinner med to eller flere barn i perioden, etter innvandringsgrunn (radprosent)
+tabulate inngrunn flere_barn, missing rowpct
+|                                                  inngrunn |      1 - Ett barn | 2 - To eller flere barn | Total |
+|-----------------------------------------------------------+-------------------+-------------------------+-------|
+|                                               ANN - Annet | 82.75862068965517 |       8.620689655172415 |   100 |
+|                                              ARB - Arbeid |  86.2882096069869 |      13.449781659388647 |   100 |
+|                                             FAM - Familie | 85.12820512820512 |      14.738015607580826 |   100 |
+|                                               FLU - Flukt | 82.31253577561534 |      17.515741270749857 |   100 |
+| IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) | 79.45246994645923 |        20.4970199010001 |   100 |
+|                                           UTD - Utdanning | 86.95652173913044 |      12.925969447708578 |   100 |
+|                                                     Total | 81.30559737238265 |      18.718352264951417 |   100 |
+
+
+
+// Flagg for flere barn tilbake på hver fødsel (for tabeller etter utdanning, alder, kommune mv.)
+merge flere_barn into barn on fnr_mor
+
+// ---------------------------------------------------------------------
+// 5. Fødsler (én rad per barn)
+// ---------------------------------------------------------------------
+use barn
+
+## B. Fødsler: antall, kommune og tidspunkt (én rad per barn)
+
+### B1. Antall fødsler per år (mor bosatt i Akershus)
+tabulate fodeaar, missing
+| fodeaar |       |
+|---------+-------|
+|    2021 |  7128 |
+|    2022 |  6598 |
+|    2023 |  6657 |
+|    2024 |  7166 |
+|    2025 |  7365 |
+|   Total | 34925 |
+
+
+
+### B2. Antall fødsler etter kommune og år
+Mors bosted 1.1. nærmest fødselen.
+tabulate kommune fodeaar, missing
+|               kommune | 2021 | 2022 | 2023 | 2024 | 2025 | Total |
+|-----------------------+------+------+------+------+------+-------|
+|          3201 - Bærum | 1307 | 1189 | 1178 | 1285 | 1205 |  6167 |
+|          3203 - Asker |  880 |  823 |  823 |  884 |  922 |  4332 |
+|     3205 - Lillestrøm |  913 |  851 |  880 |  928 | 1035 |  4599 |
+|   3207 - Nordre Follo |  598 |  567 |  587 |  635 |  671 |  3052 |
+|     3209 - Ullensaker |  446 |  438 |  416 |  453 |  452 |  2220 |
+|       3212 - Nesodden |  176 |  175 |  157 |  167 |  174 |   853 |
+|          3214 - Frogn |  118 |   90 |  121 |  111 |  126 |   566 |
+|         3216 - Vestby |  198 |  179 |  151 |  174 |  188 |   887 |
+|             3218 - Ås |  218 |  178 |  187 |  229 |  241 |  1036 |
+|        3220 - Enebakk |  110 |   85 |   92 |   94 |  104 |   483 |
+|      3222 - Lørenskog |  530 |  512 |  535 |  556 |  629 |  2766 |
+|       3224 - Rælingen |  229 |  199 |  205 |  232 |  233 |  1103 |
+| 3226 - Aurskog-Høland |  132 |  163 |  139 |  160 |  129 |   726 |
+|            3228 - Nes |  218 |  203 |  225 |  240 |  208 |  1101 |
+|       3230 - Gjerdrum |   57 |   65 |   59 |   54 |   42 |   280 |
+|       3232 - Nittedal |  255 |  211 |  225 |  230 |  254 |  1169 |
+|         3234 - Lunner |   91 |   70 |   81 |   79 |   69 |   400 |
+|       3236 - Jevnaker |   60 |   55 |   45 |   73 |   58 |   289 |
+|      3238 - Nannestad |  194 |  164 |  169 |  162 |  188 |   868 |
+|       3240 - Eidsvoll |  286 |  269 |  283 |  280 |  300 |  1417 |
+|         3242 - Hurdal |   40 |   19 |   33 |   23 |   20 |   135 |
+|           3446 - Gran |  104 |   88 |   84 |   94 |  102 |   476 |
+|                 Total | 7128 | 6598 | 6657 | 7166 | 7365 | 34925 |
+
+
+
+### B3. Fødemåned per år (kolonneprosent = andel av årets fødsler)
+tabulate fodemnd fodeaar, missing colpct
+| fodemnd |               2021 |              2022 |               2023 |              2024 |              2025 |             Total |
+|---------+--------------------+-------------------+--------------------+-------------------+-------------------+-------------------|
+|       1 |  8.024691358024691 | 8.411639890876023 |  7.676130389064143 | 7.298353335193972 |  8.11948404616429 | 7.894058697208304 |
+|       2 | 7.0566778900112235 |  7.62352227947863 |   7.43578188373141 | 7.828635221881105 | 7.169042769857434 | 7.427344309234073 |
+|       3 |  8.263187429854096 | 8.820854804486208 |   8.00660958389665 | 8.470555400502372 | 7.739307535641548 |  8.22619899785254 |
+|       4 |  7.898428731762065 |  7.35071233707184 |  7.300585849481749 |  8.06586659224114 | 8.309572301425662 | 7.785254115962777 |
+|       5 |  8.529741863075197 |  8.71476204910579 |   8.78774222622803 | 8.875244208763606 | 8.295994568906993 | 8.675733715103794 |
+|       6 |   9.31537598204265 | 8.836010912397697 |  9.028090731560763 | 8.805470276304773 | 8.730482009504414 |  8.93915533285612 |
+|       7 |  9.118967452300785 |  9.69990906335253 | 10.199789695057834 |  9.27993301702484 | 9.803122878479295 | 9.660701503221189 |
+|       8 |  9.539842873176207 | 9.230069718096393 |  9.223373892143607 | 9.377616522467207 |  9.69450101832994 | 9.423049391553329 |
+|       9 |  9.189113355780023 | 9.730221279175508 |  8.832807570977918 | 8.819425062796538 | 9.110658520027155 |  9.10236220472441 |
+|      10 |   8.29124579124579 | 8.108517732646256 |   8.78774222622803 | 8.958972927714205 |  9.04276985743381 | 8.607015032211883 |
+|      11 |  7.533670033670034 |   6.6232191573204 |  8.246958089229382 | 7.451855986603405 | 7.562797012898846 | 7.478883321403006 |
+|      12 |  7.407407407407407 | 6.820248560169748 |  6.519453207150368 | 6.837845380965671 | 6.395112016293279 | 6.794559770937724 |
+|   Total |                100 |               100 |                100 |               100 |               100 |               100 |
+
+
+
+## C. Mors alder og paritet
+
+### C1. Mors alder ved fødselen (år), alle fødsler
+Alder = fødselsår minus mors fødselsår.
+summarize mor_alder_fodsel
+|         Variabel |           Gj.snitt |         Std.avvik | Antall | 1% | 25% | 50% | 75% | 99% |
+|------------------+--------------------+-------------------+--------+----+-----+-----+-----+-----|
+| mor_alder_fodsel | 32.525536787861434 | 4.426235815140397 |  34925 | 22 |  30 |  32 |  35 |  43 |
+
+
+
+### C1b. Mors gjennomsnittsalder ved fødselen, per år
+tabulate fodeaar, summarize(mor_alder_fodsel) mean freq
+| fodeaar | Statistikk |              Total |
+|---------+------------+--------------------|
+|    2021 |   Gj.snitt |   32.3130873895357 |
+|    2021 |   Frekvens |               7128 |
+|    2022 |   Gj.snitt |  32.36619718309859 |
+|    2022 |   Frekvens |               6598 |
+|    2023 |   Gj.snitt |  32.47642642642643 |
+|    2023 |   Frekvens |               6657 |
+|    2024 |   Gj.snitt |  32.67889524340912 |
+|    2024 |   Frekvens |               7166 |
+|    2025 |   Gj.snitt |  32.76903243316597 |
+|    2025 |   Frekvens |               7365 |
+|   Total |   Gj.snitt | 32.525536787861434 |
+|   Total |   Frekvens |              34925 |
+
+
+
+### C2. Fødsler etter mors alder, per år (kolonneprosent)
+tabulate aldgr fodeaar, missing colpct
+|          aldgr |                2021 |                2022 |                2023 |                2024 |                2025 |               Total |
+|----------------+---------------------+---------------------+---------------------+---------------------+---------------------+---------------------|
+|   1 - Under 20 | 0.16835016835016836 | 0.19702940284934828 | 0.16523959741625358 | 0.15350265140943345 | 0.17651052274270196 | 0.19756621331424482 |
+|      2 - 20–24 |  3.7457912457912457 |  3.5010609275538043 |  3.6953582694907614 |   3.223555679598102 |   3.258655804480652 |  3.4731567644953474 |
+|      3 - 25–29 |  22.993827160493826 |  22.264322521976357 |   20.85023283761454 |   20.02511861568518 |  19.212491513917175 |    21.0336435218325 |
+|      4 - 30–34 |   42.62065095398429 |   43.95271294331616 |  42.947273546642634 |   42.78537538375663 |   42.53903598099117 |  42.954903364352184 |
+|      5 - 35–39 |  24.003928170594836 |  23.719308881479236 |  25.897551449601924 |  27.211833658945018 |   28.29599456890699 |  25.838224767358625 |
+| 6 - 40 og over |   6.453423120089787 |   6.592906941497423 |  6.4293225176505935 |   6.656433156572705 |   6.775288526816022 |   6.545454545454546 |
+|          Total |                 100 |                 100 |                 100 |                 100 |                 100 |                 100 |
+
+
+
+### C3. Fødsler etter paritet (barnets nummer i rekken av mors barn), per år (kolonneprosent)
+2021–2024. `BEFOLKNING_PARITET` er ikke oppdatert for barn født i 2025 (alle mangler).
+tabulate paritetgr fodeaar if fodeaar <= 2024, missing colpct
+|               paritetgr |               2021 |                2022 |                2023 |               2024 |              Total |
+|-------------------------+--------------------+---------------------+---------------------+--------------------+--------------------|
+|         1 - Første barn |  39.71392511569205 |   41.20854157201272 |   40.92206036942484 |  39.64290696052448 |  40.35552330854344 |
+|          2 - Andre barn | 41.873510026644226 |  41.011661366045736 |  41.823096561045205 |  43.15804156786162 | 41.951750408126244 |
+|         3 - Tredje barn | 14.528116673678307 |  14.008783886112374 |   13.05000750863493 |  12.91672478727856 |  13.62234717939416 |
+| 4 - Fjerde eller senere |  3.912494741270509 |   3.680145388459791 |   4.114731941732993 |  3.808062491281908 |  3.885361871939053 |
+|              9 - Ukjent |                  - | 0.07572315614114797 | 0.12013815888271512 | 0.4184684056353745 | 0.1269726101940867 |
+|                   Total |                100 |                 100 |                 100 |                100 |                100 |
+
+
+
+### C4. Fødsler etter paritet og mors alder (radprosent), 2021–2024
+tabulate aldgr paritetgr if fodeaar <= 2024, missing rowpct
+|          aldgr |    1 - Første barn |     2 - Andre barn |    3 - Tredje barn | 4 - Fjerde eller senere |          9 - Ukjent | Total |
+|----------------+--------------------+--------------------+--------------------+-------------------------+---------------------+-------|
+|   1 - Under 20 | 108.16326530612245 |                  - |                  - |                       - |                   - |   100 |
+|      2 - 20–24 |  76.36176772867421 | 21.479958890030833 | 2.4665981500513876 |      0.7194244604316546 |                   - |   100 |
+|      3 - 25–29 |  61.18498569264434 | 31.695000841609158 |  6.042753745160748 |      0.8584413398417775 |  0.1851540144756775 |   100 |
+|      4 - 30–34 |   39.3173198482933 |  46.35482511588706 | 11.799410029498524 |      2.4863042562157607 | 0.16013485040033712 |   100 |
+|      5 - 35–39 |  22.89416846652268 |  47.12742980561555 | 22.706983441324695 |       6.954643628509719 | 0.23038156947444205 |   100 |
+| 6 - 40 og over | 23.982152816508645 |  39.37534857780256 |  22.97824874511991 |      13.385387618516454 |                   - |   100 |
+|          Total |  40.35552330854344 | 41.951750408126244 |  13.62234717939416 |       3.885361871939053 |  0.1269726101940867 |   100 |
+
+
+
+## D. Innvandring, utdanning og arbeid
+
+### D1. Fødsler etter mors innvandringskategori, per år (kolonneprosent)
+tabulate innvkat fodeaar, missing colpct
+|                              innvkat |               2021 |              2022 |               2023 |               2024 |               2025 |              Total |
+|--------------------------------------+--------------------+-------------------+--------------------+--------------------+--------------------+--------------------|
+|                       1 - Innvandrer | 33.866442199775534 | 34.66201879357381 |  36.02223223674328 | 34.496232207647225 | 34.691106585200274 |  34.72584108804581 |
+| 2 - Norskfødt med innvandrerforeldre |  4.180695847362514 | 4.152773567747802 | 4.4614691302388465 |  4.939994418085403 |  5.634758995247793 |  4.692913385826771 |
+|                 3 - Øvrig befolkning |  61.95286195286195 | 61.26098817823583 | 59.456211506684696 | 60.675411666201505 | 59.633401221995925 | 60.564065855404436 |
+|                                Total |                100 |               100 |                100 |                100 |                100 |                100 |
+
+
+
+### D2. Fødsler etter mors landbakgrunn (verdensregion), per år (kolonneprosent)
+tabulate landbak fodeaar, missing colpct
+|                    landbak |               2021 |                2022 |                2023 |                2024 |                2025 |               Total |
+|----------------------------+--------------------+---------------------+---------------------+---------------------+---------------------+---------------------|
+|                  0 - Norge |  50.15432098765432 |  49.030009093664745 |  47.138350608382154 |   48.18587775607033 |  47.114731839782756 |   48.30350751610594 |
+|                 1 - EU/EØS | 20.131874298540964 |   19.79387693240376 |  19.738621000450653 |   18.30867987719788 |  17.216564833672777 |   18.97780959198282 |
+|   2 - Europa utenom EU/EØS |  5.611672278338945 |  5.5774477114277055 |   6.038756196484903 |   6.028467764443204 |   6.300067888662594 |  5.8754473872584105 |
+|                 3 - Afrika |  5.274971941638609 |   6.698999696877841 |    6.65464924140003 |   5.833100753558471 |    7.03326544467074 |   6.316392269148174 |
+|        4 - Asia med Tyrkia | 15.488215488215488 |  15.656259472567445 |   17.00465675229082 |   18.25286073123081 |  19.158180583842498 |  17.128131710808876 |
+|           5 - Nord-Amerika | 1.8799102132435466 |  1.9096695968475295 |  1.8476791347453807 |   1.758303097962601 |  1.5750169721656484 |  1.7838224767358626 |
+| 6 - Sør- og Mellom-Amerika | 1.3327721661054994 |  1.5459230069718097 |  1.4571128135796905 |  1.5210717276025676 |  1.5750169721656484 |  1.4774516821760917 |
+|                7 - Oseania | 0.2665544332210999 | 0.09093664746892997 | 0.18026137899954936 | 0.11163829193413341 | 0.13577732518669383 | 0.14030064423765212 |
+|                      Total |                100 |                 100 |                 100 |                 100 |                 100 |                 100 |
+
+
+
+### D3. Fødsler etter mors innvandringsgrunn, per år (kolonneprosent)
+tabulate inngrunn fodeaar, missing colpct
+|                                                  inngrunn |                2021 |                2022 |               2023 |                2024 |                2025 |               Total |
+|-----------------------------------------------------------+---------------------+---------------------+--------------------+---------------------+---------------------+---------------------|
+|                                               ANN - Annet | 0.18237934904601572 | 0.31827826614125493 |  0.135196034249662 | 0.18141222439296678 | 0.09504412763068568 | 0.20615604867573373 |
+|                                              ARB - Arbeid |   8.333333333333334 |   7.881176113973932 |  7.420760102148114 |  7.4379012001116385 |   6.422267481330618 |   7.481746599856836 |
+|                                             FAM - Familie |  13.439955106621774 |  14.261897544710518 | 15.983175604626709 |  14.847892827239743 |  15.885947046843178 |  14.863278453829635 |
+|                                               FLU - Flukt |  5.4433221099887765 |   5.607759927250682 |  6.354213609734114 |  5.8470555400502375 |   6.422267481330618 |   5.949892627057982 |
+| IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) |   69.89337822671156 |   69.15732040012125 |   67.2825597115818 |   68.86687133686854 |   68.67617107942974 |     68.773085182534 |
+|                                              UKJ - Ukjent |                   - |                   - |                  - | 0.06977393245883338 |                   - |                   - |
+|                                           UTD - Utdanning |   2.665544332210999 |  2.7887238557138527 | 2.8090731560763107 |   2.804912084845102 |    2.63408010862186 |  2.7487473156764497 |
+|                                                     Total |                 100 |                 100 |                100 |                 100 |                 100 |                 100 |
+
+
+
+### D4. Fødsler etter mors høyeste fullførte utdanning (1.7. året før fødselsåret), per år (kolonneprosent)
+«Uoppgitt / ingen» er i hovedsak innvandrere uten registrert utdanning i Norge.
+tabulate utdniv fodeaar, missing colpct
+|                             utdniv |               2021 |               2022 |               2023 |               2024 |               2025 |              Total |
+|------------------------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+|               1 - Uoppgitt / ingen | 5.4713804713804715 |  6.729311912700818 |   8.08171849181313 |  8.358917108568239 |   9.01561439239647 |  7.547602004294918 |
+|                     2 - Grunnskole | 12.738496071829406 | 12.306759624128524 | 11.927294577136848 | 10.870778677086241 |  9.911744738628649 |  11.53042233357194 |
+|                   3 - Videregående | 16.203703703703702 | 16.641406486814187 | 15.787892444043864 | 14.289701367569076 | 14.636795655125594 |  15.45311381531854 |
+|                       4 - Fagskole | 1.8799102132435466 |  2.152167323431343 | 1.8476791347453807 | 1.9955344683226346 | 1.9280380176510523 | 1.9327129563350036 |
+|      5 - UH kort (til og med 4 år) | 39.239618406285075 |  37.58714762049106 |  37.19393120024035 |  38.40357242534189 | 38.601493550577054 |   38.2219040801718 |
+| 6 - UH lang (over 4 år) og forsker | 24.354657687991022 |    24.674143679903 | 25.341745531019978 | 26.374546469439018 | 25.797691785471827 | 25.302791696492484 |
+|                              Total |                100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### D5. Fødsler etter mors arbeidsstyrkestatus (4. kvartal året før fødselsåret), per år (kolonneprosent)
+«Ukjent / ikke bosatt» = mor var ikke bosatt i Norge i 4. kvartal året før (typisk nylig innvandret).
+tabulate arbstatus fodeaar, missing colpct
+|                                       arbstatus |               2021 |               2022 |               2023 |               2024 |               2025 |              Total |
+|-------------------------------------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+|                                  1 - Sysselsatt |  81.86026936026936 |   83.9042133979994 |   83.6262580742076 |  84.66368964554842 |   84.8336727766463 |  83.79957050823192 |
+|                            2 - Registrert ledig |  4.040404040404041 |  2.061230675962413 | 1.4721345951629863 | 2.0094892548144014 | 2.1724372029871013 |  2.385110952040086 |
+|                        3 - Arbeidsmarkedstiltak | 1.5572390572390573 | 1.6217035465292513 |  1.502178158329578 |  1.548981300586101 | 1.6972165648336728 | 1.5748031496062993 |
+|                             4 - Under utdanning | 1.7536475869809203 | 1.8035768414671112 | 1.9227880426618598 | 1.6187552330449344 | 1.6157501697216565 | 1.7465998568360772 |
+|                              5 - AAP/uføretrygd | 1.9500561167227835 | 1.7732646256441347 | 2.2833108006609586 |  2.023444041306168 | 2.6069246435845215 |  2.095919828203293 |
+| 7 - Andre (dagpenger, sykepenger, stønader mv.) | 2.0622895622895623 | 1.5459230069718097 |  1.562265284662761 | 1.6466648060284677 | 1.5071283095723014 | 1.6778811739441661 |
+|                        8 - Ukjent / ikke bosatt |  6.635802469135802 |  7.199151257956957 |  7.646086825897552 |  6.461066145687971 |  5.607603530210455 |  6.722977809591983 |
+|                                           Total |                100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### D6. Fødsler etter kommune og mors innvandringskategori (radprosent)
+tabulate kommune innvkat, missing rowpct
+|               kommune |     1 - Innvandrer | 2 - Norskfødt med innvandrerforeldre | 3 - Øvrig befolkning | Total |
+|-----------------------+--------------------+--------------------------------------+----------------------+-------|
+|          3201 - Bærum |  32.39824874331117 |                     2.07556348305497 |    65.52618777363386 |   100 |
+|          3203 - Asker |  31.62511542012927 |                   1.7543859649122806 |    66.78208679593722 |   100 |
+|     3205 - Lillestrøm |  40.55229397695151 |                    8.023483365949119 |    51.46771037181996 |   100 |
+|   3207 - Nordre Follo | 31.323722149410223 |                   4.3905635648754915 |    64.35124508519004 |   100 |
+|     3209 - Ullensaker |  45.54054054054054 |                    6.756756756756757 |   47.432432432432435 |   100 |
+|       3212 - Nesodden | 24.267291910902696 |                   0.7033997655334114 |    74.67760844079719 |   100 |
+|          3214 - Frogn | 27.208480565371026 |                   1.7667844522968197 |     70.6713780918728 |   100 |
+|         3216 - Vestby | 33.483652762119505 |                    2.593010146561443 |     64.4870349492672 |   100 |
+|             3218 - Ås | 32.335907335907336 |                   2.8957528957528957 |    65.54054054054055 |   100 |
+|        3220 - Enebakk |  32.91925465838509 |                    2.277432712215321 |    65.83850931677019 |   100 |
+|      3222 - Lørenskog |  45.01084598698482 |                    16.23282718727404 |    38.43094721619667 |   100 |
+|       3224 - Rælingen |  37.62466001813237 |                     7.43427017225748 |   54.941069809610156 |   100 |
+| 3226 - Aurskog-Høland | 27.823691460055098 |                   1.6528925619834711 |    70.79889807162535 |   100 |
+|            3228 - Nes |  29.70027247956403 |                   0.7266121707538601 |    69.11898274296094 |   100 |
+|       3230 - Gjerdrum | 28.928571428571427 |                    2.857142857142857 |    64.64285714285714 |   100 |
+|       3232 - Nittedal |  32.93413173652694 |                    6.244653550042772 |    61.50556030795552 |   100 |
+|         3234 - Lunner |              26.25 |                                    2 |                   75 |   100 |
+|       3236 - Jevnaker | 19.377162629757784 |                   1.7301038062283738 |    79.58477508650519 |   100 |
+|      3238 - Nannestad | 39.285714285714285 |                    4.608294930875576 |    57.02764976958525 |   100 |
+|       3240 - Eidsvoll |  35.85038814396613 |                   2.2582921665490474 |    62.03246294989414 |   100 |
+|         3242 - Hurdal | 22.962962962962962 |                                    - |    75.55555555555556 |   100 |
+|           3446 - Gran |  21.84873949579832 |                   1.8907563025210083 |    76.89075630252101 |   100 |
+|                 Total |  34.72584108804581 |                    4.692913385826771 |   60.564065855404436 |   100 |
+
+
+
+### D7. Fødsler etter mors landbakgrunn og utdanning (radprosent)
+tabulate landbak utdniv, missing rowpct
+|                    landbak | 1 - Uoppgitt / ingen |     2 - Grunnskole |   3 - Videregående |       4 - Fagskole | 5 - UH kort (til og med 4 år) | 6 - UH lang (over 4 år) og forsker | Total |
+|----------------------------+----------------------+--------------------+--------------------+--------------------+-------------------------------+------------------------------------+-------|
+|                  0 - Norge |  0.13633669235328985 |  8.037937166567872 | 15.038529934795495 |  2.211025489033788 |             46.09958506224066 |                 28.529934795494963 |   100 |
+|                 1 - EU/EØS |   16.656608328304163 |  8.509354254677127 | 16.022933011466506 | 1.7954133977066988 |            32.091128545564274 |                 24.879299939649968 |   100 |
+|   2 - Europa utenom EU/EØS |   12.475633528265107 | 12.621832358674464 | 15.497076023391813 |  1.510721247563353 |            30.896686159844055 |                  26.75438596491228 |   100 |
+|                 3 - Afrika |   16.319129646418858 | 30.779691749773345 |  19.58295557570263 | 1.6319129646418857 |             22.25747960108794 |                  9.111514052583862 |   100 |
+|        4 - Asia med Tyrkia |   13.574055499832832 |  17.87027749916416 | 15.011701771982615 | 1.5546639919759278 |            31.310598462052827 |                 20.946171848879974 |   100 |
+|           5 - Nord-Amerika |     5.93900481540931 |  6.581059390048154 |  8.828250401284109 | 1.7656500802568218 |             41.41252006420546 |                 34.831460674157306 |   100 |
+| 6 - Sør- og Mellom-Amerika |    11.24031007751938 |  13.75968992248062 | 16.666666666666668 | 2.7131782945736433 |            31.007751937984494 |                   24.8062015503876 |   100 |
+|                7 - Oseania |                    - |                  - | 14.285714285714286 |                  - |            40.816326530612244 |                  53.06122448979592 |   100 |
+|                      Total |    7.547602004294918 |  11.53042233357194 |  15.45311381531854 | 1.9327129563350036 |              38.2219040801718 |                 25.302791696492484 |   100 |
+
+
+
+### D8. Fødsler etter mors landbakgrunn og arbeidsstyrkestatus (radprosent)
+tabulate landbak arbstatus, missing rowpct
+|                    landbak |     1 - Sysselsatt | 2 - Registrert ledig | 3 - Arbeidsmarkedstiltak | 4 - Under utdanning | 5 - AAP/uføretrygd | 7 - Andre (dagpenger, sykepenger, stønader mv.) | 8 - Ukjent / ikke bosatt | Total |
+|----------------------------+--------------------+----------------------+--------------------------+---------------------+--------------------+-------------------------------------------------+--------------------------+-------|
+|                  0 - Norge |  93.18909306461174 |   0.7765263781861292 |      0.32009484291641965 |   1.066982809721399 |  2.679312388855957 |                              0.6816834617664493 |       1.3337285121517486 |   100 |
+|                 1 - EU/EØS |  85.15389257694629 |   3.0929390464695232 |        0.724200362100181 |  0.9656004828002414 | 1.2220881110440556 |                              1.5540132770066386 |        7.317441158720579 |   100 |
+|   2 - Europa utenom EU/EØS |  74.85380116959064 |    4.093567251461988 |       2.7777777777777777 |   1.510721247563353 | 1.5594541910331383 |                               2.729044834307992 |       13.304093567251462 |   100 |
+|                 3 - Afrika | 57.116953762466004 |    5.122393472348142 |        7.343608340888486 |    5.57570262919311 | 1.4052583862194017 |                               5.167724388032639 |        18.13236627379873 |   100 |
+|        4 - Asia med Tyrkia |  68.75626880641926 |    4.697425610163825 |        3.961885656970913 |   3.259779338014042 | 1.8890003343363424 |                              2.9421598127716484 |       14.426613172851889 |   100 |
+|           5 - Nord-Amerika |  86.51685393258427 |   0.8025682182985554 |                        - |   1.926163723916533 | 2.7287319422150884 |                              0.8025682182985554 |        8.025682182985554 |   100 |
+| 6 - Sør- og Mellom-Amerika |  79.84496124031008 |    3.294573643410853 |                        - |   1.744186046511628 |   3.10077519379845 |                              0.9689922480620154 |       11.821705426356589 |   100 |
+|                7 - Oseania | 108.16326530612245 |   10.204081632653061 |                        - |                   - |                  - |                                               - |                        - |   100 |
+|                      Total |  83.79957050823192 |    2.385110952040086 |       1.5748031496062993 |  1.7465998568360772 |  2.095919828203293 |                              1.6778811739441661 |        6.722977809591983 |   100 |
+
+
+
+### D9. Fødsler etter mors innvandringsgrunn og arbeidsstyrkestatus (radprosent)
+tabulate inngrunn arbstatus, missing rowpct
+|                                                  inngrunn |    1 - Sysselsatt | 2 - Registrert ledig | 3 - Arbeidsmarkedstiltak | 4 - Under utdanning | 5 - AAP/uføretrygd | 7 - Andre (dagpenger, sykepenger, stønader mv.) | 8 - Ukjent / ikke bosatt | Total |
+|-----------------------------------------------------------+-------------------+----------------------+--------------------------+---------------------+--------------------+-------------------------------------------------+--------------------------+-------|
+|                                               ANN - Annet | 68.05555555555556 |    8.333333333333334 |                        - |                   - |                  - |                               8.333333333333334 |                        - |   100 |
+|                                              ARB - Arbeid | 83.46727898966705 |    4.592422502870264 |       1.0332950631458093 |  0.6505931879066208 | 0.7271335629544585 |                              1.8369690011481057 |        7.615767317259855 |   100 |
+|                                             FAM - Familie | 57.81159699479869 |   5.7407050664611825 |        4.103255634752456 |   3.217106530533616 |  0.982469659025236 |                              3.0244654209208246 |       24.927759583895202 |   100 |
+|                                               FLU - Flukt | 55.48604427333975 |    5.101058710298364 |        11.11645813282002 |   6.544754571703561 |  2.165543792107796 |                                7.26660250240616 |       11.982675649663138 |   100 |
+| IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) | 91.74819934218743 |   1.1740705274990633 |       0.3372330238561139 |    1.12827345018527 |  2.568799700237312 |                              0.8951246929514135 |       2.1524626337482826 |   100 |
+|                                           UTD - Utdanning | 88.02083333333333 |   2.2916666666666665 |                        - |  1.0416666666666667 |                  - |                                          0.9375 |        7.291666666666667 |   100 |
+|                                                     Total | 83.79957050823192 |    2.385110952040086 |       1.5748031496062993 |  1.7465998568360772 |  2.095919828203293 |                              1.6778811739441661 |        6.722977809591983 |   100 |
+
+
+
+### D10. Fødsler etter mors utdanning og arbeidsstyrkestatus (radprosent)
+tabulate utdniv arbstatus, missing rowpct
+|                             utdniv |     1 - Sysselsatt | 2 - Registrert ledig | 3 - Arbeidsmarkedstiltak | 4 - Under utdanning | 5 - AAP/uføretrygd | 7 - Andre (dagpenger, sykepenger, stønader mv.) | 8 - Ukjent / ikke bosatt | Total |
+|------------------------------------+--------------------+----------------------+--------------------------+---------------------+--------------------+-------------------------------------------------+--------------------------+-------|
+|               1 - Uoppgitt / ingen |  49.96206373292868 |     2.01062215477997 |       5.0834597875569045 |  1.4415781487101669 | 1.1001517450682854 |                              2.5417298937784523 |       37.822458270106225 |   100 |
+|                     2 - Grunnskole | 59.175564936677425 |    6.332257263471567 |        5.090638192202632 |  4.9168115222249815 |  8.840327787434815 |                               5.959771542090887 |        9.585299230196176 |   100 |
+|                   3 - Videregående |  82.67556049657217 |    3.501945525291829 |       1.2414304243098018 |   2.001111728738188 | 3.5390031498980914 |                               2.093755790253845 |        4.576616638873448 |   100 |
+|                       4 - Fagskole |  88.29629629629629 |   2.3703703703703702 |       0.8888888888888888 |   2.814814814814815 |  2.074074074074074 |                              1.3333333333333333 |        3.111111111111111 |   100 |
+|      5 - UH kort (til og med 4 år) |  91.51996404225035 |   1.4832571728219341 |       0.6592254101430819 |  1.4832571728219341 | 0.8165405648363173 |                              0.7491197842535021 |        3.221215072290059 |   100 |
+| 6 - UH lang (over 4 år) og forsker |  93.85538078533439 |   1.3579268982686432 |       0.5997510467353174 |   0.441326241937309 | 0.3394817245671608 |                              0.5658028742786013 |        2.964807061219871 |   100 |
+|                              Total |  83.79957050823192 |    2.385110952040086 |       1.5748031496062993 |  1.7465998568360772 |  2.095919828203293 |                              1.6778811739441661 |        6.722977809591983 |   100 |
+
+
+
+### D11. Fødsler etter fødemåned og mors landbakgrunn (kolonneprosent = andel per måned)
+tabulate fodemnd landbak, missing colpct
+| fodemnd |          0 - Norge |        1 - EU/EØS | 2 - Europa utenom EU/EØS |         3 - Afrika | 4 - Asia med Tyrkia |  5 - Nord-Amerika | 6 - Sør- og Mellom-Amerika |        7 - Oseania |             Total |
+|---------+--------------------+-------------------+--------------------------+--------------------+---------------------+-------------------+----------------------------+--------------------+-------------------|
+|       1 |  7.794902193242442 |  8.72057936028968 |        8.333333333333334 |   6.70897552130553 |     7.3386827148111 | 8.186195826645266 |         10.852713178294573 | 20.408163265306122 | 7.894058697208304 |
+|       2 | 7.7059869590989925 | 7.060953530476765 |        7.748538011695906 |  7.071622846781505 |  7.2550986292209965 |  8.98876404494382 |          5.426356589147287 | 12.244897959183673 | 7.427344309234073 |
+|       3 |  8.441019561351512 | 8.298129149064575 |        7.407407407407407 |  9.202175883952856 |   7.656302240053494 | 8.507223113964686 |          8.333333333333334 | 12.244897959183673 |  8.22619899785254 |
+|       4 |  8.192056905749851 | 7.936028968014484 |        7.358674463937622 |  7.298277425203989 |    6.65329321297225 | 8.025682182985554 |            6.2015503875969 | 14.285714285714286 | 7.785254115962777 |
+|       5 |  8.861885002963842 | 8.584791792395896 |        7.894736842105263 |   7.70625566636446 |   8.826479438314944 | 8.025682182985554 |         10.271317829457365 | 20.408163265306122 | 8.675733715103794 |
+|       6 |   9.03378778897451 |  8.55461677730839 |        8.138401559454191 |  9.519492293744333 |   8.993647609495152 | 9.470304975922954 |          7.364341085271318 | 10.204081632653061 |  8.93915533285612 |
+|       7 |   9.73325429756965 | 9.414604707302354 |        9.307992202729045 | 10.335448776065277 |   9.695753928452023 | 9.309791332263242 |          9.108527131782946 | 12.244897959183673 | 9.660701503221189 |
+|       8 |  9.401304090100771 |  9.52021726010863 |        9.454191033138402 |  9.700815956482321 |   9.595453025743899 | 8.667736757624398 |          6.782945736434108 | 18.367346938775512 | 9.423049391553329 |
+|       9 |   9.19383521043272 |  9.08267954133977 |        9.454191033138402 |   9.42883046237534 |    8.96021397525911 | 8.186195826645266 |          8.914728682170542 |                  - |  9.10236220472441 |
+|      10 |  8.512151748666271 | 8.373566686783343 |         9.25925925925926 |  8.340888485947415 |     9.1942494149114 | 6.581059390048154 |          10.65891472868217 | 14.285714285714286 | 8.607015032211883 |
+|      11 |  7.012448132780083 |  7.55884127942064 |        7.992202729044834 |  8.386219401631912 |   7.940488131059846 | 8.186195826645266 |          8.527131782945736 | 12.244897959183673 | 7.478883321403006 |
+|      12 |  6.229994072317724 | 6.910078455039227 |        7.797270955165692 |  7.479601087941976 |   7.840187228351722 | 5.296950240770466 |          8.333333333333334 |                  - | 6.794559770937724 |
+|   Total |                100 |               100 |                      100 |                100 |                 100 |               100 |                        100 |                100 |               100 |
+
+
+
+## E. Samlivsstatus
+
+Parstatus 1.1. i fødselsåret, altså før fødselen. Ved første barn er mange registrert som samboere uten
+felles barn, og noen par registreres først når barnet er født.
+
+### E1. Fødsler etter mors samlivsstatus, per år (kolonneprosent)
+tabulate samliv fodeaar, missing colpct
+|                        samliv |               2021 |               2022 |               2023 |               2024 |               2025 |              Total |
+|-------------------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+| 1 - Gift / registrert partner |  41.06341189674523 |    40.906335253107 | 41.054529067147364 |  41.62712810493999 |  43.08214528173795 |  41.54330708661417 |
+|                   2 - Samboer |  43.40628507295174 |   43.7708396483783 |  42.97731710980922 |  43.66452693273793 | 41.642905634758996 |  43.04652827487473 |
+|       3 - Ikke i par (enslig) | 12.962962962962964 | 12.761442861473174 | 13.234189574883581 | 12.670946134524142 | 13.306177868295995 | 12.984967788117395 |
+| 4 - Bor som barn hos foreldre |   1.27665544332211 | 1.1670203091846014 | 0.8712633318311552 | 0.8931063354730673 | 0.9775967413441955 |  1.042233357193987 |
+| 9 - Ukjent / ikke bosatt 1.1. | 1.2205387205387206 |  1.606547438617763 | 1.9378098242451556 |  1.074518559866034 | 1.0047522063815342 | 1.3858267716535433 |
+|                         Total |                100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### E2. Fødsler etter mors samlivsstatus og paritet (kolonneprosent), 2021–2024
+Paritet mangler for 2025.
+tabulate samliv paritetgr if fodeaar <= 2024, missing colpct
+|                        samliv |    1 - Første barn |      2 - Andre barn |     3 - Tredje barn | 4 - Fjerde eller senere |         9 - Ukjent |              Total |
+|-------------------------------+--------------------+---------------------+---------------------+-------------------------+--------------------+--------------------|
+| 1 - Gift / registrert partner | 29.863358504135203 |    44.9844344517468 |   56.85752330226365 |       63.30532212885154 |                 40 |  41.13549791402141 |
+|                   2 - Samboer |   44.2017259978425 |  47.864060878588724 |  34.061251664447404 |      21.008403361344538 |                  - |  43.44277163069109 |
+|       3 - Ikke i par (enslig) | 21.215390147428984 |   6.329989622967831 |    8.06924101198402 |      12.978524743230626 | 28.571428571428573 | 12.904044984581898 |
+| 4 - Bor som barn hos foreldre |  2.373247033441208 | 0.19024558976132827 | 0.15978695073235685 |                       - | 14.285714285714286 |  1.041175403591511 |
+| 9 - Ukjent / ikke bosatt 1.1. | 2.3462783171521036 |  0.6658595641646489 |  1.0119840213049267 |      2.4276377217553686 |                  - |  1.476510067114094 |
+|                         Total |                100 |                 100 |                 100 |                     100 |                100 |                100 |
+
+
+
+### E3. Fødsler etter mors alder og samlivsstatus (radprosent)
+tabulate aldgr samliv, missing rowpct
+|          aldgr | 1 - Gift / registrert partner |        2 - Samboer | 3 - Ikke i par (enslig) | 4 - Bor som barn hos foreldre | 9 - Ukjent / ikke bosatt 1.1. | Total |
+|----------------+-------------------------------+--------------------+-------------------------+-------------------------------+-------------------------------+-------|
+|   1 - Under 20 |             7.246376811594203 | 10.144927536231885 |        53.6231884057971 |             23.18840579710145 |            15.942028985507246 |   100 |
+|      2 - 20–24 |            12.860676009892828 | 39.406430338004945 |      36.108821104699096 |             6.760098928276999 |             4.616652926628195 |   100 |
+|      3 - 25–29 |            31.445684726381703 |  47.11407568744895 |      17.070514565750067 |            1.9330247753879661 |             2.409474543969507 |   100 |
+|      4 - 30–34 |             43.56085855219304 |  44.58072257032396 |      10.271963738168244 |            0.6065857885615251 |            0.9865351286495134 |   100 |
+|      5 - 35–39 |            49.179964539007095 |  39.92686170212766 |       9.895833333333334 |           0.28812056737588654 |            0.8311170212765957 |   100 |
+| 6 - 40 og over |             46.54418197725284 |  35.17060367454068 |      16.710411198600173 |           0.30621172353455817 |             1.268591426071741 |   100 |
+|          Total |             41.54330708661417 |  43.04652827487473 |      12.984967788117395 |             1.042233357193987 |            1.3858267716535433 |   100 |
+
+
+
+### E4. Fødsler etter mors landbakgrunn og samlivsstatus (radprosent)
+tabulate landbak samliv, missing rowpct
+|                    landbak | 1 - Gift / registrert partner |        2 - Samboer | 3 - Ikke i par (enslig) | 4 - Bor som barn hos foreldre | 9 - Ukjent / ikke bosatt 1.1. | Total |
+|----------------------------+-------------------------------+--------------------+-------------------------+-------------------------------+-------------------------------+-------|
+|                  0 - Norge |             30.33195020746888 |  58.06757557794902 |       10.33195020746888 |            1.1440426793123888 |           0.16004742145820983 |   100 |
+|                 1 - EU/EØS |            40.615570307785156 |  42.56185878092939 |      13.986119493059746 |            0.8298129149064575 |            2.1424260712130354 |   100 |
+|   2 - Europa utenom EU/EØS |              54.3859649122807 |  26.75438596491228 |      14.278752436647174 |            0.8284600389863548 |            4.1910331384015596 |   100 |
+|                 3 - Afrika |            46.056210335448775 |  23.25475974614687 |      26.518585675430643 |             0.543970988213962 |             3.354487760652765 |   100 |
+|        4 - Asia med Tyrkia |             66.75025075225678 | 15.529923102641257 |      14.108993647609495 |             1.220327649615513 |            2.3737880307589436 |   100 |
+|           5 - Nord-Amerika |             46.70947030497592 |  39.96789727126806 |      10.112359550561798 |                             - |            1.4446227929373996 |   100 |
+| 6 - Sør- og Mellom-Amerika |            50.775193798449614 | 31.589147286821706 |      13.953488372093023 |             1.550387596899225 |             1.937984496124031 |   100 |
+|                7 - Oseania |            57.142857142857146 | 42.857142857142854 |      12.244897959183673 |                             - |                             - |   100 |
+|                      Total |             41.54330708661417 |  43.04652827487473 |      12.984967788117395 |             1.042233357193987 |            1.3858267716535433 |   100 |
+
+
+
+### E5. Fødsler etter mors utdanning og samlivsstatus (radprosent)
+tabulate utdniv samliv, missing rowpct
+|                             utdniv | 1 - Gift / registrert partner |        2 - Samboer | 3 - Ikke i par (enslig) | 4 - Bor som barn hos foreldre | 9 - Ukjent / ikke bosatt 1.1. | Total |
+|------------------------------------+-------------------------------+--------------------+-------------------------+-------------------------------+-------------------------------+-------|
+|               1 - Uoppgitt / ingen |             54.36267071320182 | 19.271623672230653 |      15.098634294385432 |            0.4552352048558422 |            10.849772382397573 |   100 |
+|                     2 - Grunnskole |             33.12639682145518 | 37.124410230941145 |       26.29749192947604 |             2.408740998261733 |            1.1174571641420412 |   100 |
+|                   3 - Videregående |             32.40689271817676 | 47.415230683713176 |       17.69501574949046 |            1.7231795441912174 |             0.500277932184547 |   100 |
+|                       4 - Fagskole |            32.592592592592595 |  53.03703703703704 |       12.74074074074074 |            2.2222222222222223 |                             - |   100 |
+|      5 - UH kort (til og med 4 år) |              39.4861038280021 |  49.06734586860439 |      10.180537868005095 |            0.7940669713087123 |           0.46445426623717134 |   100 |
+| 6 - UH lang (over 4 år) og forsker |             50.97883897250198 |  40.28516464863642 |       7.728867262645695 |            0.4752744143940251 |            0.5318547018218852 |   100 |
+|                              Total |             41.54330708661417 |  43.04652827487473 |      12.984967788117395 |             1.042233357193987 |            1.3858267716535433 |   100 |
+
+
+
+## F. Inntekt og lavinntekt
+
+Mors yrkesinntekt (lønn + næring) og husholdningens inntekt året før fødselsåret, i løpende kroner.
+Lavinntekt EU-60 = husholdningsinntekt etter skatt per forbruksenhet under 60 % av medianen i Norge.
+
+### F1. Mors yrkesinntekt året før fødselsåret – bare mødre **med** yrkesinntekt
+Mødre uten yrkesinntekt (ca. 10 %) er ikke med i gjennomsnitt og prosentiler («Antall» < antall fødsler).
+summarize yrkinnt
+| Variabel |          Gj.snitt |        Std.avvik | Antall |   1% |                25% |               50% |      75% |     99% |
+|----------+-------------------+------------------+--------+------+--------------------+-------------------+----------+---------|
+|  yrkinnt | 538936.4420806027 | 261342.713910379 |  31587 | 8494 | 384660.95999999996 | 538764.8800000001 | 674529.2 | 1391929 |
+
+
+
+### F2. Fødsler etter mors yrkesinntekt i grupper, per år (kolonneprosent)
+Løpende kroner: forskyvningen oppover over tid skyldes delvis lønnsvekst.
+tabulate inntgr fodeaar, missing colpct
+|                      inntgr |               2021 |               2022 |               2023 |               2024 |               2025 |              Total |
+|-----------------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+| 0 - Ingen / ikke registrert |  9.708193041526375 | 10.139436192785693 | 10.229833258224426 |   9.07061121964834 |  9.097080787508487 |   9.64924838940587 |
+|           1 - Under 200 000 | 11.784511784511784 | 10.836617156714155 |   8.68258975514496 | 7.6472229974881385 |  8.187372708757637 |  9.423049391553329 |
+|         2 - 200 000–399 999 |  19.57070707070707 |  17.17187026371628 | 14.405888538380651 | 12.070890315378175 | 10.617786829599456 | 14.697208303507516 |
+|         3 - 400 000–599 999 |  37.13524130190797 |  35.28341921794483 |  34.65525011266336 |  30.14233882221602 |  25.29531568228106 |  32.38940586972083 |
+|         4 - 600 000–799 999 | 14.969135802469136 | 18.293422249166415 | 21.841670422112063 | 26.486184761373153 | 29.531568228105908 | 22.324982104509665 |
+|         5 - 800 000 og over |  6.691919191919192 |   8.51773264625644 |  10.28992038455761 | 14.582751883896176 |  17.35234215885947 | 11.541875447387259 |
+|                       Total |                100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### F3. Mors yrkesinntekt etter innvandringskategori: median (50%) og gjennomsnitt
+Bare mødre med yrkesinntekt.
+tabulate innvkat, summarize(yrkinnt) p50 mean
+|                              innvkat | Statistikk |             Total |
+|--------------------------------------+------------+-------------------|
+|                       1 - Innvandrer |   Gj.snitt | 444176.6389556136 |
+|                       1 - Innvandrer |        50% |            435429 |
+| 2 - Norskfødt med innvandrerforeldre |   Gj.snitt | 543199.1763578275 |
+| 2 - Norskfødt med innvandrerforeldre |        50% |            538594 |
+|                 3 - Øvrig befolkning |   Gj.snitt | 582984.6611727882 |
+|                 3 - Øvrig befolkning |        50% | 571034.1200000001 |
+|                                Total |   Gj.snitt | 538936.4420806027 |
+|                                Total |        50% | 538764.8800000001 |
+
+
+
+### F4. Husholdningsinntekt etter skatt per forbruksenhet, etter mors landbakgrunn: median (50%) og gjennomsnitt
+tabulate landbak, summarize(ies) p50 mean
+|                    landbak | Statistikk |              Total |
+|----------------------------+------------+--------------------|
+|                  0 - Norge |   Gj.snitt |  600936.6316887141 |
+|                  0 - Norge |        50% |          574138.68 |
+|                 1 - EU/EØS |   Gj.snitt |  532455.5591014717 |
+|                 1 - EU/EØS |        50% |           506144.4 |
+|   2 - Europa utenom EU/EØS |   Gj.snitt |  496068.3396809058 |
+|   2 - Europa utenom EU/EØS |        50% |          467775.68 |
+|                 3 - Afrika |   Gj.snitt |  394819.8570034163 |
+|                 3 - Afrika |        50% |          359088.48 |
+|        4 - Asia med Tyrkia |   Gj.snitt |  482028.2079398391 |
+|        4 - Asia med Tyrkia |        50% | 449030.80000000005 |
+|           5 - Nord-Amerika |   Gj.snitt |  592002.0675453048 |
+|           5 - Nord-Amerika |        50% |          570024.72 |
+| 6 - Sør- og Mellom-Amerika |   Gj.snitt |  548468.6507936508 |
+| 6 - Sør- og Mellom-Amerika |        50% | 508440.04000000004 |
+|                7 - Oseania |   Gj.snitt |  641436.8076923077 |
+|                7 - Oseania |        50% |          596513.64 |
+|                      Total |   Gj.snitt |  548816.5148050425 |
+|                      Total |        50% |           526273.8 |
+
+
+
+### F5. Fødsler der husholdningen hadde lavinntekt året før, per år (kolonneprosent)
+tabulate lavinnt fodeaar, missing colpct
+|                               lavinnt |               2021 |              2022 |              2023 |              2024 |               2025 |              Total |
+|---------------------------------------+--------------------+-------------------+-------------------+-------------------+--------------------+--------------------|
+|                   0 - Ikke lavinntekt |  90.29180695847363 | 89.84540769930283 |  89.6950578338591 |  90.2874686017304 |  90.14256619144602 |   90.0386542591267 |
+|                1 - Lavinntekt (EU-60) | 7.3793490460157125 | 7.578053955744165 | 7.450803665314706 | 7.661177783979905 |  8.038017651052273 | 7.6420901932712955 |
+| 9 - Ukjent / ikke i privathusholdning |  2.272727272727273 | 2.667474992421946 | 2.914225627159381 | 2.079263187273235 | 1.8873048200950442 |  2.336435218324982 |
+|                                 Total |                100 |               100 |               100 |               100 |                100 |                100 |
+
+
+
+### F6. Lavinntekt etter mors landbakgrunn (radprosent)
+tabulate landbak lavinnt, missing rowpct
+|                    landbak | 0 - Ikke lavinntekt | 1 - Lavinntekt (EU-60) | 9 - Ukjent / ikke i privathusholdning | Total |
+|----------------------------+---------------------+------------------------+---------------------------------------+-------|
+|                  0 - Norge |    96.9946650859514 |     2.5074096028452875 |                    0.5690574985180794 |   100 |
+|                 1 - EU/EØS |   89.63488231744115 |      7.785153892576946 |                    2.5347012673506337 |   100 |
+|   2 - Europa utenom EU/EØS |   82.06627680311891 |     12.768031189083821 |                      5.50682261208577 |   100 |
+|                 3 - Afrika |    68.6763372620127 |       24.2520398912058 |                     6.799637352674524 |   100 |
+|        4 - Asia med Tyrkia |   81.17686392510866 |      14.46004680708793 |                     4.480106987629555 |   100 |
+|           5 - Nord-Amerika |    91.3322632423756 |      5.296950240770466 |                    1.1235955056179776 |   100 |
+| 6 - Sør- og Mellom-Amerika |   89.14728682170542 |      7.751937984496124 |                    2.7131782945736433 |   100 |
+|                7 - Oseania |  110.20408163265306 |                      - |                    12.244897959183673 |   100 |
+|                      Total |    90.0386542591267 |     7.6420901932712955 |                     2.336435218324982 |   100 |
+
+
+
+### F7. Lavinntekt etter mors samlivsstatus (radprosent)
+tabulate samliv lavinnt, missing rowpct
+|                        samliv | 0 - Ikke lavinntekt | 1 - Lavinntekt (EU-60) | 9 - Ukjent / ikke i privathusholdning | Total |
+|-------------------------------+---------------------+------------------------+---------------------------------------+-------|
+| 1 - Gift / registrert partner |    92.1979461024192 |      7.347163829347302 |                    0.5651664484113309 |   100 |
+|                   2 - Samboer |   96.54782493015831 |      3.013170147665292 |                   0.43900492217640014 |   100 |
+|       3 - Ikke i par (enslig) |   70.56229327453143 |     24.807056229327454 |                     4.476295479603087 |   100 |
+| 4 - Bor som barn hos foreldre |   94.23076923076923 |      7.142857142857143 |                                     - |   100 |
+| 9 - Ukjent / ikke bosatt 1.1. |   3.925619834710744 |                      - |                     96.48760330578513 |   100 |
+|                         Total |    90.0386542591267 |     7.6420901932712955 |                     2.336435218324982 |   100 |
+
+
+
+### F8. Lavinntekt etter mors utdanning (radprosent)
+tabulate utdniv lavinnt, missing rowpct
+|                             utdniv | 0 - Ikke lavinntekt | 1 - Lavinntekt (EU-60) | 9 - Ukjent / ikke i privathusholdning | Total |
+|------------------------------------+---------------------+------------------------+---------------------------------------+-------|
+|               1 - Uoppgitt / ingen |   62.86039453717754 |     23.520485584218513 |                    13.846737481031866 |   100 |
+|                     2 - Grunnskole |   74.67097094611373 |     22.125651850012417 |                    3.4268686367022596 |   100 |
+|                   3 - Videregående |   88.84565499351491 |       9.06058921623124 |                    1.8899388549193996 |   100 |
+|                       4 - Fagskole |   93.18518518518519 |      6.222222222222222 |                    0.7407407407407407 |   100 |
+|      5 - UH kort (til og med 4 år) |    95.6775788448573 |     3.2661622593452693 |                     1.048767697954903 |   100 |
+| 6 - UH lang (over 4 år) og forsker |    97.2049338010637 |      2.150050922258685 |                    0.7921240239900419 |   100 |
+|                              Total |    90.0386542591267 |     7.6420901932712955 |                     2.336435218324982 |   100 |
+
+
+
+### F9. Lavinntekt etter kommune (radprosent)
+tabulate kommune lavinnt, missing rowpct
+|               kommune | 0 - Ikke lavinntekt | 1 - Lavinntekt (EU-60) | 9 - Ukjent / ikke i privathusholdning | Total |
+|-----------------------+---------------------+------------------------+---------------------------------------+-------|
+|          3201 - Bærum |    92.4922977136371 |      5.675368898978434 |                    2.0269174639208694 |   100 |
+|          3203 - Asker |   91.87442289935365 |      6.578947368421052 |                    1.6158818097876269 |   100 |
+|     3205 - Lillestrøm |   88.58447488584476 |      8.588823657316809 |                    2.6527505979560773 |   100 |
+|   3207 - Nordre Follo |   90.49803407601573 |      7.110091743119266 |                     2.162516382699869 |   100 |
+|     3209 - Ullensaker |    85.4054054054054 |     11.126126126126126 |                    3.7387387387387387 |   100 |
+|       3212 - Nesodden |   89.80070339976554 |      6.799531066822977 |                    3.1652989449003517 |   100 |
+|          3214 - Frogn |   86.39575971731449 |      10.60070671378092 |                    3.1802120141342756 |   100 |
+|         3216 - Vestby |   89.96617812852311 |      8.455467869222097 |                     3.156708004509583 |   100 |
+|             3218 - Ås |   88.03088803088804 |      8.976833976833976 |                     3.861003861003861 |   100 |
+|        3220 - Enebakk |    90.6832298136646 |     7.0393374741200825 |                     2.277432712215321 |   100 |
+|      3222 - Lørenskog |   87.85249457700651 |       9.58062183658713 |                     2.386117136659436 |   100 |
+|       3224 - Rælingen |   91.11514052583863 |      6.980961015412511 |                     2.629193109700816 |   100 |
+| 3226 - Aurskog-Høland |    88.4297520661157 |      8.677685950413224 |                    1.6528925619834711 |   100 |
+|            3228 - Nes |     92.188919164396 |      6.902815622161671 |                    1.1807447774750226 |   100 |
+|       3230 - Gjerdrum |   92.85714285714286 |      6.428571428571429 |                    1.7857142857142858 |   100 |
+|       3232 - Nittedal |   92.98545765611634 |     5.0470487596236095 |                    2.0530367835757057 |   100 |
+|         3234 - Lunner |               88.75 |                   8.75 |                                  1.75 |   100 |
+|       3236 - Jevnaker |   91.34948096885813 |     10.034602076124568 |                                     - |   100 |
+|      3238 - Nannestad |   89.86175115207374 |        7.6036866359447 |                    2.0737327188940093 |   100 |
+|       3240 - Eidsvoll |   87.93225123500353 |      8.962597035991532 |                    2.8228652081863093 |   100 |
+|         3242 - Hurdal |   85.18518518518519 |      5.925925925925926 |                    3.7037037037037037 |   100 |
+|           3446 - Gran |   88.23529411764706 |     10.504201680672269 |                    2.9411764705882355 |   100 |
+|                 Total |    90.0386542591267 |     7.6420901932712955 |                     2.336435218324982 |   100 |
+
+
+
+## G. Foreldrepenger og yrke
+
+Foreldrepenger i fødselsåret eller året etter. Fødsler i 2025 er utelatt, fordi dataene går til og med
+2024. Kontroll: blant sysselsatte bør nesten alle ha fått foreldrepenger. «Nei» betyr trolig
+engangsstønad.
+
+### G1. Fødsler 2021–2024: foreldrepenger etter mors arbeidsstyrkestatus (radprosent)
+tabulate arbstatus fpgr if fodeaar <= 2024, missing rowpct
+|                                       arbstatus | 0 - Nei (trolig engangsstønad) | 1 - Ja, foreldrepenger | Total |
+|-------------------------------------------------+--------------------------------+------------------------+-------|
+|                                  1 - Sysselsatt |             3.5583941605839415 |      96.38946819603754 |   100 |
+|                            2 - Registrert ledig |              42.68833087149188 |      57.60709010339734 |   100 |
+|                        3 - Arbeidsmarkedstiltak |              82.42009132420091 |     15.981735159817351 |   100 |
+|                             4 - Under utdanning |              80.73022312373224 |      18.66125760649087 |   100 |
+|                              5 - AAP/uføretrygd |              65.38461538461539 |      34.98168498168498 |   100 |
+| 7 - Andre (dagpenger, sykepenger, stønader mv.) |              60.29723991507431 |      40.12738853503185 |   100 |
+|                        8 - Ukjent / ikke bosatt |              76.38242894056847 |     23.669250645994833 |   100 |
+|                                           Total |              14.48213313985126 |      85.51423907128606 |   100 |
+
+
+
+### G2. Fødsler 2021–2024: foreldrepenger etter mors landbakgrunn (radprosent)
+tabulate landbak fpgr if fodeaar <= 2024, missing rowpct
+|                    landbak | 0 - Nei (trolig engangsstønad) | 1 - Ja, foreldrepenger | Total |
+|----------------------------+--------------------------------+------------------------+-------|
+|                  0 - Norge |              5.541054515623835 |      94.47386083973451 |   100 |
+|                 1 - EU/EØS |             10.156833457804332 |      89.71247199402539 |   100 |
+|   2 - Europa utenom EU/EØS |              22.78719397363465 |      76.96170747018205 |   100 |
+|                 3 - Afrika |              47.47774480712166 |      52.46290801186944 |   100 |
+|        4 - Asia med Tyrkia |              30.71537956683439 |      69.08772697440385 |   100 |
+|           5 - Nord-Amerika |              9.090909090909092 |      89.72332015810277 |   100 |
+| 6 - Sør- og Mellom-Amerika |               19.9017199017199 |       80.0982800982801 |   100 |
+|                7 - Oseania |              17.94871794871795 |      89.74358974358974 |   100 |
+|                      Total |              14.48213313985126 |      85.51423907128606 |   100 |
+
+
+
+### G3. Antall fødsler etter mors yrke (STYRK08, hovedgruppe) 4. kvartal året før fødselsåret
+Yrke finnes bare for lønnstakere. «Ikke lønnstaker» = selvstendig, uten arbeid eller ikke bosatt.
+tabulate yrke, missing
+|                                yrke |       |
+|-------------------------------------+-------|
+|             0 - Militære / uoppgitt |    72 |
+|                          1 - Ledere |  1637 |
+|                2 - Akademiske yrker | 12679 |
+|                   3 - Høyskoleyrker |  4307 |
+|                     4 - Kontoryrker |  2136 |
+|          5 - Salgs- og serviceyrker |  6165 |
+|             6 - Bønder, fiskere mv. |    38 |
+|                     7 - Håndverkere |   190 |
+|        8 - Operatører, sjåfører mv. |   226 |
+| 9 - Renholdere, hjelpearbeidere mv. |   944 |
+|                 X - Ikke lønnstaker |  6543 |
+|                               Total | 34925 |
+
+
+
+### G4. Fødsler etter mors yrke og innvandringskategori (kolonneprosent)
+tabulate yrke innvkat, missing colpct
+|                                yrke |       1 - Innvandrer | 2 - Norskfødt med innvandrerforeldre | 3 - Øvrig befolkning |               Total |
+|-------------------------------------+----------------------+--------------------------------------+----------------------+---------------------|
+|             0 - Militære / uoppgitt | 0.057717678100263854 |                   0.3050640634533252 |   0.3072995461422088 | 0.20615604867573373 |
+|                          1 - Ledere |   2.9848284960422165 |                    4.148871262965223 |    5.677950075642965 |  4.6871868289191125 |
+|                2 - Akademiske yrker |    17.62862796833773 |                    38.01098230628432 |    46.89863842662633 |   36.30350751610594 |
+|                   3 - Høyskoleyrker |    7.849604221635884 |                   14.582062233068944 |   14.802382753403933 |  12.332140300644237 |
+|                     4 - Kontoryrker |    6.324208443271768 |                    6.406345332519829 |   6.0230711043872915 |     6.1159627773801 |
+|          5 - Salgs- og serviceyrker |    22.41919525065963 |                   18.120805369127517 |    14.86857034795764 |    17.6521116678597 |
+|             6 - Bønder, fiskere mv. |  0.11543535620052771 |                                    - |  0.10873676248108925 | 0.10880458124552612 |
+|                     7 - Håndverkere |  0.43700527704485487 |                  0.42708968883465526 |   0.5720499243570348 |  0.5440229062276306 |
+|        8 - Operatører, sjåfører mv. |    1.179089709762533 |                   0.3050640634533252 |   0.4113086232980333 |  0.6471009305654974 |
+| 9 - Renholdere, hjelpearbeidere mv. |    6.678759894459103 |                   0.3050640634533252 |   0.5815052950075643 |  2.7029348604151755 |
+|                 X - Ikke lønnstaker |    34.39973614775725 |                   17.510677242220865 |    9.800491679273827 |  18.734430923407302 |
+|                               Total |                  100 |                                  100 |                  100 |                 100 |
+
+
+
+## H. Innvandrere: botid og introduksjonsprogram
+
+Botid = år fra første oppholdsdato i Norge til fødselen. Introduksjonsprogram er målt med
+introduksjonsstønad (2005 – desember 2024).
+
+### H1. Fødsler til innvandrermødre etter mors botid i Norge, per år (kolonneprosent)
+tabulate botidgr fodeaar if innvkat == '1', missing colpct
+|             botidgr |               2021 |               2022 |               2023 |               2024 |               2025 |              Total |
+|---------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+|      1 - Under 2 år |  7.568238213399503 | 11.514886164623467 | 12.640332640332641 |  12.19117051437829 |  9.823874755381604 | 10.822617870095614 |
+|          2 - 2–4 år | 20.264681555004135 |  18.69527145359019 |  17.04781704781705 |  17.61846901579587 | 21.135029354207436 |  18.94164193867458 |
+|          3 - 5–9 år |  34.36724565756824 |  32.88091068301226 |  29.23076923076923 | 29.566626164439043 | 26.223091976516635 |   30.3494889548302 |
+| 4 - 10 år eller mer | 37.675765095119935 |   36.1646234676007 |  40.62370062370062 |  40.94775212636695 |  43.28767123287671 |   39.8862512363996 |
+|               Total |                100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### H2. Fødsler til innvandrermødre etter botid og innvandringsgrunn (kolonneprosent)
+tabulate botidgr inngrunn if innvkat == '1', missing colpct
+|             botidgr |       ANN - Annet |      ARB - Arbeid |      FAM - Familie |       FLU - Flukt | IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) |    UTD - Utdanning |              Total |
+|---------------------+-------------------+-------------------+--------------------+-------------------+-----------------------------------------------------------+--------------------+--------------------|
+|      1 - Under 2 år | 8.333333333333334 | 9.589566551591869 | 15.405353360292702 | 7.577220077220077 |                                         6.147540983606557 | 1.6632016632016633 | 10.822617870095614 |
+|          2 - 2–4 år | 22.22222222222222 | 26.39048714998082 |  21.25938763720393 | 11.38996138996139 |                                        13.360655737704919 |  8.835758835758837 |  18.94164193867458 |
+|          3 - 5–9 år |                25 | 40.69812044495589 | 27.017138455613324 | 24.42084942084942 |                                        28.360655737704917 |  37.21413721413722 |   30.3494889548302 |
+| 4 - 10 år eller mer | 44.44444444444444 | 23.51361718450326 |  36.06778355478529 |  56.9980694980695 |                                        52.377049180327866 | 51.975051975051976 |   39.8862512363996 |
+|               Total |               100 |               100 |                100 |               100 |                                                       100 |                100 |                100 |
+
+
+
+### H3. Fødsler til innvandrermødre: mors introduksjonsprogram i forhold til fødselen, etter innvandringsgrunn (kolonneprosent)
+Introduksjonsprogrammet er i hovedsak for flyktninger og familiegjenforente med dem.
+tabulate introgr inngrunn if innvkat == '1', missing colpct
+|                       introgr |       ANN - Annet |        ARB - Arbeid |      FAM - Familie |       FLU - Flukt | IR - Ikke relevant (ikke innvandrer / nordisk / før 1990) |    UTD - Utdanning |              Total |
+|-------------------------------+-------------------+---------------------+--------------------+-------------------+-----------------------------------------------------------+--------------------+--------------------|
+|  0 - Ikke deltatt (2005–2024) | 84.72222222222223 |   99.69313387034906 |  88.21490467937609 | 43.19498069498069 |                                                       100 |   99.6881496881497 |   85.1714474118035 |
+| 1 - I programmet ved fødselen |                 - |                   - | 1.7138455613325632 | 8.976833976833976 |                                                         - | 0.5197505197505198 |  2.283217936036927 |
+|    2 - Avsluttet før fødselen | 8.333333333333334 | 0.49865746068277716 |  9.397265549778549 | 46.57335907335907 |                                                         - | 0.7276507276507277 | 12.050774810418726 |
+|    3 - Startet etter fødselen |                 - |                   - | 0.5391873676102446 | 1.833976833976834 |                                                         - |                  - | 0.5357731618859215 |
+|                         Total |               100 |                 100 |                100 |               100 |                                                       100 |                100 |                100 |
+
+
+
+### H4. Fødsler til flyktningmødre: introduksjonsprogram etter mors botid (kolonneprosent)
+tabulate introgr botidgr if inngrunn == 'FLU', missing colpct
+|                       introgr |     1 - Under 2 år |         2 - 2–4 år |         3 - 5–9 år | 4 - 10 år eller mer |             Total |
+|-------------------------------+--------------------+--------------------+--------------------+---------------------+-------------------|
+|  0 - Ikke deltatt (2005–2024) | 30.718954248366014 | 6.4935064935064934 | 10.978043912175648 |    66.3575042158516 | 43.07692307692308 |
+| 1 - I programmet ved fødselen |  46.40522875816993 | 45.887445887445885 |  0.998003992015968 |                   - | 8.701923076923077 |
+|    2 - Avsluttet før fødselen | 3.9215686274509802 |  50.64935064935065 |  88.82235528942115 |  33.305227655986506 |             46.25 |
+|    3 - Startet etter fødselen |  22.22222222222222 |                  - |                  - |                   - |             1.875 |
+|                         Total |                100 |                100 |                100 |                 100 |               100 |
+
+
+
+### H5. Fødsler til flyktningmødre: introduksjonsprogram, per år (kolonneprosent)
+For fødsler i 2025 kan vi ikke se om mor startet i programmet etter fødselen.
+tabulate introgr fodeaar if inngrunn == 'FLU', missing colpct
+|                       introgr |               2021 |               2022 |               2023 |              2024 |              2025 |             Total |
+|-------------------------------+--------------------+--------------------+--------------------+-------------------+-------------------+-------------------|
+|  0 - Ikke deltatt (2005–2024) |  41.19170984455958 |  41.53439153439153 | 40.476190476190474 | 44.84412470023981 | 48.29059829059829 | 43.07692307692308 |
+| 1 - I programmet ved fødselen |  9.844559585492227 |  8.465608465608465 |  7.142857142857143 | 8.633093525179856 | 9.401709401709402 | 8.701923076923077 |
+|    2 - Avsluttet før fødselen |  48.96373056994819 |  45.23809523809524 | 49.523809523809526 | 44.36450839328537 | 44.44444444444444 |             46.25 |
+|    3 - Startet etter fødselen | 3.1088082901554404 | 3.7037037037037037 |  2.857142857142857 |                 - |                 - |             1.875 |
+|                         Total |                100 |                100 |                100 |               100 |               100 |               100 |
+
+
+
+## I. Likekjønnede par og kvinner med flere barn
+
+Likekjønnet par = gift eller registrert partner i et likekjønnet par 1.1. i fødselsåret, eller barnet
+har registrert medmor. Små tall, derfor grove inndelinger.
+
+### I1. Antall fødsler etter barnets andre forelder: far, medmor eller ingen registrert
+tabulate forelder2, missing
+|                       forelder2 |       |
+|---------------------------------+-------|
+|                         1 - Far | 33846 |
+|           2 - Medmor (to mødre) |   201 |
+| 9 - Ingen registrert forelder 2 |   892 |
+|                           Total | 34925 |
+
+
+
+### I2. Antall fødsler etter barnets andre forelder og mors samlivsstatus
+tabulate forelder2 samliv, missing
+|                       forelder2 | 1 - Gift / registrert partner | 2 - Samboer | 3 - Ikke i par (enslig) | 4 - Bor som barn hos foreldre | 9 - Ukjent / ikke bosatt 1.1. | Total |
+|---------------------------------+-------------------------------+-------------+-------------------------+-------------------------------+-------------------------------+-------|
+|                         1 - Far |                         14398 |       14895 |                    3805 |                           297 |                           440 | 33846 |
+|           2 - Medmor (to mødre) |                           103 |          31 |                      65 |                             - |                             - |   201 |
+| 9 - Ingen registrert forelder 2 |                             5 |         107 |                     669 |                            69 |                            36 |   892 |
+|                           Total |                         14509 |       15034 |                    4535 |                           364 |                           484 | 34925 |
+
+
+
+### I3. Andel fødsler i likekjønnede par, per år (kolonneprosent)
+tabulate likekjonn fodeaar, missing colpct
+| likekjonn |               2021 |               2022 |                2023 |               2024 |                2025 |              Total |
+|-----------+--------------------+--------------------+---------------------+--------------------+---------------------+--------------------|
+|   0 - Nei |  99.35465768799102 |  99.45438011518642 |   99.44419408141806 |  99.48367289980463 |   99.55193482688391 |  99.45311381531855 |
+|    1 - Ja | 0.6453423120089786 | 0.6517126401939982 | 0.48069701066546494 | 0.6000558191459671 | 0.47522063815342835 | 0.5812455261274159 |
+|     Total |                100 |                100 |                 100 |                100 |                 100 |                100 |
+
+
+
+### I4. Andel fødsler i likekjønnede par, etter mors alder (kolonneprosent)
+tabulate likekjonn aldgr, missing colpct
+| likekjonn | 1 - Under 20 |           2 - 20–24 |          3 - 25–29 |          4 - 30–34 |          5 - 35–39 |     6 - 40 og over |              Total |
+|-----------+--------------+---------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+|   0 - Nei |          100 |   99.91755976916735 |  99.68690443778927 |  99.37341687774963 |  99.22429078014184 |   98.9063867016623 |  99.45311381531855 |
+|    1 - Ja |            - | 0.41220115416323166 | 0.3675469643343316 | 0.6199173443540861 | 0.6427304964539007 | 0.9186351706036745 | 0.5812455261274159 |
+|     Total |          100 |                 100 |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### I5. Andel fødsler i likekjønnede par, etter mors utdanning (kolonneprosent)
+tabulate likekjonn utdniv, missing colpct
+| likekjonn | 1 - Uoppgitt / ingen |      2 - Grunnskole |   3 - Videregående |      4 - Fagskole | 5 - UH kort (til og med 4 år) | 6 - UH lang (over 4 år) og forsker |              Total |
+|-----------+----------------------+---------------------+--------------------+-------------------+-------------------------------+------------------------------------+--------------------|
+|   0 - Nei |   100.15174506828528 |   99.97516761857462 |  99.38854919399667 | 99.55555555555556 |             99.32579219417185 |                  99.37761683829353 |  99.45311381531855 |
+|    1 - Ja |                    - | 0.24832381425378694 | 0.6670372429127293 |                 - |             0.711663795040827 |                 0.5997510467353174 | 0.5812455261274159 |
+|     Total |                  100 |                 100 |                100 |               100 |                           100 |                                100 |                100 |
+
+
+
+### I6. Andel fødsler i likekjønnede par, etter mors innvandringskategori (kolonneprosent)
+tabulate likekjonn innvkat, missing colpct
+| likekjonn |      1 - Innvandrer | 2 - Norskfødt med innvandrerforeldre | 3 - Øvrig befolkning |              Total |
+|-----------+---------------------+--------------------------------------+----------------------+--------------------|
+|   0 - Nei |   99.88456464379948 |                    99.81696156192801 |    99.21047655068078 |  99.45311381531855 |
+|    1 - Ja | 0.19788918205804748 |                                    - |   0.8178895612708018 | 0.5812455261274159 |
+|     Total |                 100 |                                  100 |                  100 |                100 |
+
+
+
+### I7. Andel fødsler i likekjønnede par, etter paritet (kolonneprosent), 2021–2024
+tabulate likekjonn paritetgr if fodeaar <= 2024, missing colpct
+| likekjonn |   1 - Første barn |     2 - Andre barn | 3 - Tredje barn | 4 - Fjerde eller senere |         9 - Ukjent |              Total |
+|-----------+-------------------+--------------------+-----------------+-------------------------+--------------------+--------------------|
+|   0 - Nei | 98.99316792520676 |  99.59356624005534 |             100 |                     100 | 108.57142857142857 |  99.39778704879376 |
+|    1 - Ja | 0.970873786407767 | 0.5274991352473193 |               - |                       - | 14.285714285714286 | 0.5804462180301106 |
+|     Total |               100 |                100 |             100 |                     100 |                100 |                100 |
+
+
+
+### I8–I11: Fødsler der mor fikk to eller flere barn i perioden
+Disse tabellene teller **fødsler**, ikke kvinner. En kvinne med to barn teller to ganger, så andelene
+blir høyere enn i A9–A11 (som teller kvinner). Kvinner som fikk barn sent i perioden, har hatt kort tid
+til å få et barn til.
+
+### I8. Andel fødsler der mor fikk to eller flere barn i perioden, per år (kolonneprosent)
+tabulate flere_barn fodeaar, missing colpct
+|              flere_barn |              2021 |               2022 |               2023 |               2024 |              2025 |              Total |
+|-------------------------+-------------------+--------------------+--------------------+--------------------+-------------------+--------------------|
+|            1 - Ett barn | 66.56846240179574 |  68.33889057290088 |   68.7246507435782 |  69.45297236952274 | 67.27766463000678 |  68.03435934144595 |
+| 2 - To eller flere barn | 33.48765432098765 | 31.736889966656562 | 31.260327474838515 | 30.574937203460788 | 32.65444670739986 | 31.959914101646387 |
+|                   Total |               100 |                100 |                100 |                100 |               100 |                100 |
+
+
+
+### I9. Førstefødte barn: fikk mor ett barn til i perioden? Etter mors alder ved første fødsel (radprosent)
+Bare førstefødte 2021–2024 (paritet mangler for 2025).
+tabulate aldgr flere_barn if paritetgr == '1', missing rowpct
+|          aldgr |      1 - Ett barn | 2 - To eller flere barn | Total |
+|----------------+-------------------+-------------------------+-------|
+|   1 - Under 20 |                80 |                      20 |   100 |
+|      2 - 20–24 | 68.13922356091031 |       31.72690763052209 |   100 |
+|      3 - 25–29 |  60.1981833195706 |       40.04954582989265 |   100 |
+|      4 - 30–34 | 62.88041148735534 |       36.99099871410201 |   100 |
+|      5 - 35–39 | 74.45209768315591 |       24.85911083281152 |   100 |
+| 6 - 40 og over | 88.76146788990826 |      12.155963302752294 |   100 |
+|          Total | 65.13802715583131 |      34.817012858555884 |   100 |
+
+
+
+### I10. Andel fødsler der mor fikk to eller flere barn, etter mors utdanning (radprosent)
+tabulate utdniv flere_barn, missing rowpct
+|                             utdniv |      1 - Ett barn | 2 - To eller flere barn | Total |
+|------------------------------------+-------------------+-------------------------+-------|
+|               1 - Uoppgitt / ingen | 73.59635811836115 |      26.745068285280727 |   100 |
+|                     2 - Grunnskole | 69.92798609386641 |      30.121678668984355 |   100 |
+|                   3 - Videregående |  70.2241986288679 |      29.849916620344636 |   100 |
+|                       4 - Fagskole | 68.88888888888889 |       31.40740740740741 |   100 |
+|      5 - UH kort (til og med 4 år) |  65.6453666941344 |       34.36961570155068 |   100 |
+| 6 - UH lang (over 4 år) og forsker |  67.8397646260043 |       32.25076383388028 |   100 |
+|                              Total | 68.03435934144595 |      31.959914101646387 |   100 |
+
+
+
+### I11. Andel fødsler der mor fikk to eller flere barn, etter kommune (radprosent)
+tabulate kommune flere_barn, missing rowpct
+|               kommune |       1 - Ett barn | 2 - To eller flere barn | Total |
+|-----------------------+--------------------+-------------------------+-------|
+|          3201 - Bærum |  70.09891357223934 |       30.06323982487433 |   100 |
+|          3203 - Asker |    69.067405355494 |      31.024930747922436 |   100 |
+|     3205 - Lillestrøm |  68.21048053924767 |      31.898238747553815 |   100 |
+|   3207 - Nordre Follo |  69.56094364351245 |       30.40629095674967 |   100 |
+|     3209 - Ullensaker |  67.61261261261261 |        32.2972972972973 |   100 |
+|       3212 - Nesodden |  68.22977725674092 |       31.18405627198124 |   100 |
+|          3214 - Frogn |  68.90459363957598 |       32.15547703180212 |   100 |
+|         3216 - Vestby |  67.08004509582864 |      33.483652762119505 |   100 |
+|             3218 - Ås |  63.41698841698842 |      36.486486486486484 |   100 |
+|        3220 - Enebakk | 63.975155279503106 |       33.74741200828157 |   100 |
+|      3222 - Lørenskog |  69.01663051337671 |      30.911062906724514 |   100 |
+|       3224 - Rælingen |  68.26835902085222 |       30.82502266545784 |   100 |
+| 3226 - Aurskog-Høland |  61.70798898071625 |       38.01652892561984 |   100 |
+|            3228 - Nes |  68.39237057220708 |       32.15258855585831 |   100 |
+|       3230 - Gjerdrum |  63.92857142857143 |      35.714285714285715 |   100 |
+|       3232 - Nittedal |  66.38152266894782 |      33.960650128314796 |   100 |
+|         3234 - Lunner |              63.25 |                   35.75 |   100 |
+|       3236 - Jevnaker |  65.05190311418686 |       33.56401384083045 |   100 |
+|      3238 - Nannestad |  63.24884792626728 |       36.63594470046083 |   100 |
+|       3240 - Eidsvoll |  66.05504587155963 |       34.65067043048695 |   100 |
+|         3242 - Hurdal |  57.77777777777778 |       40.74074074074074 |   100 |
+|           3446 - Gran |  66.17647058823529 |        33.8235294117647 |   100 |
+|                 Total |  68.03435934144595 |      31.959914101646387 |   100 |
+
+

@@ -1,0 +1,667 @@
+// =====================================================================
+// Sekundærflytting blant flyktninger som kom 2015–2021 (Akershus)
+//
+// Akershus omfatter her også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+//
+// Populasjon: innvandringsgrunn flukt (FLU), første oppholdsdato 1.1.2015–23.2.2022,
+// bosatt 1.1. minst ett av årene 2023–2026. Familiegjenforente er ikke med.
+//   1 Kom 2015–2017
+//   2 Kom 2018–2022 (til og med 23.2.2022)
+//
+// Flytting måles som ulik bostedskommune 1.1. i to påfølgende år, slik den er registrert.
+// Flytting i 2023 = 1.1.2023 til 1.1.2024 (variabler som slutter på 2023).
+// Første bosettingskommune er ikke kjent for denne gruppen. Vi antar at de fleste har forlatt mottak,
+// så flyttingene regnes som sekundærflytting. Antakelsen er svakest for dem som kom sent.
+//
+// Variabler: https://microdata.no/discovery/variable/no.ssb.fdb/58/{VARIABELNAVN}
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_STATUSKODE, BEFOLKNING_INNGRUNN1, BEFOLKNING_FORSTDATO,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_KJOENN, BEFOLKNING_FOEDSELS_AAR_MND, ARBSTATUS_PERS_STATUS8,
+//   SOSHJLPZFDT_BIDB, SOSHJELP_BIDRAG, NUDB_BU
+// Laget 2026-11-05
+// =====================================================================
+
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Bosted. Starter med hele befolkningen fordi hvert ledd i recode må endre minst 10 enheter.
+// ---------------------------------------------------------------------
+create-dataset flykt
+import fdb/BEFOLKNING_KJOENN as kjonn
+
+for aar in 2023 : 2026
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+let svar = stat ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+end
+
+// Kommunenumre før regionreformen 1.1.2024 -> numre fra 2024.
+// Ålesund (1507) settes til 1508, så bosatte i Haram (1580 fra 2024) telles feilaktig som flyttere.
+// Reglene er kontrollert mot kommunekorrespondanser_1977-2024.csv i github.com/AnalyseABO/dimensjoner.
+recode bo2023 ('1507' = '1508') ('3001' = '3101') ('3002' = '3103') ('3003' = '3105') ('3004' = '3107') ('3005' = '3301') ('3006' = '3303') ('3007' = '3305') ('3011' = '3110') ('3012' = '3124') ('3013//...
+
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+keep if inngrunn == 'FLU' & forstdato >= 20150101 & forstdato < 20220224
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025) & sysmiss(bo2026)
+keep if bosatt == 1
+
+generate kohort = '2'
+replace kohort = '1' if forstdato < 20180101
+define-labels kohorttxt '1' 'Kom 2015-2017' '2' 'Kom 2018-2022'
+assign-labels kohort kohorttxt
+
+generate land = '4'
+replace land = '1' if landbak == '564'
+replace land = '2' if landbak == '241'
+replace land = '3' if landbak == '404'
+define-labels landtxt '1' 'Syria' '2' 'Eritrea' '3' 'Afghanistan' '4' 'Andre land'
+assign-labels land landtxt
+
+// Alder 1.1.2025
+generate alder = 2024 - int(faarmnd/100)
+generate aldgr = '4'
+replace aldgr = '1' if alder < 18
+replace aldgr = '2' if alder >= 18 & alder <= 29
+replace aldgr = '3' if alder >= 30 & alder <= 44
+replace aldgr = '5' if alder >= 67
+define-labels aldgrtxt '1' '0-17 år' '2' '18-29 år' '3' '30-44 år' '4' '45-66 år' '5' '67 år og eldre'
+assign-labels aldgr aldgrtxt
+
+// ---------------------------------------------------------------------
+// 2. Region og flyttestatus
+// ---------------------------------------------------------------------
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+define-labels regtxt '3' 'Oslo' '4' 'Akershus' '5' 'Østfold og Buskerud' '6' 'Resten av landet' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+end
+
+// Personer som ikke var bosatt 1.1. og er nye i Akershus året etter ligger i kategori 0. Gruppen er for
+// liten til en egen kategori (under 10 i 2025), og replace stoppes av avsløringskontrollen.
+define-labels sttxt '0' 'Ikke i Akershus eller ny' '1' 'Flyttet ut av Akershus' '2' 'Flyttet inn til Akershus' '3' 'Flyttet innad i Akershus' '4' 'Bodde i samme kommune' '5' 'Utvandret fra Akershus' '6' 'Død eller annet'
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' 'ikke' 'Utenfor Akershus'
+
+for aar in 2023 : 2025
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let s2 = stat ++ $neste
+let st = st ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '6' if $a1 == '1' & $a2 == '9'
+replace $st = '5' if $a1 == '1' & $a2 == '9' & $s2 == '3'
+assign-labels $st sttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+end
+
+# Sekundærflytting blant flyktninger som kom 2015–2021
+
+Alle tall er støylagt, så celler under ca. 30 er usikre. Akershus omfatter også Gran, som overføres til
+fylket i 2028. Flytting måles mellom 1.1. i to påfølgende år, slik den er registrert i folkeregisteret.
+
+## Flytting i 2023 etter ankomstperiode
+«Ikke i Akershus» viser størrelsen på gruppen i resten av landet.
+tabulate st2023 kohort
+|                       st2023 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|------------------------------+-------------------+-------------------+-------|
+| 0 - Ikke i Akershus eller ny |             27129 |             14758 | 41880 |
+|   1 - Flyttet ut av Akershus |               234 |                61 |   295 |
+| 2 - Flyttet inn til Akershus |               430 |               115 |   539 |
+| 3 - Flyttet innad i Akershus |               164 |                29 |   198 |
+|    4 - Bodde i samme kommune |              3159 |              1582 |  4740 |
+|   5 - Utvandret fra Akershus |                13 |                 - |    16 |
+|                        Total |             31129 |             16562 | 47685 |
+
+
+
+## Flytting i 2024 etter ankomstperiode
+tabulate st2024 kohort
+|                       st2024 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|------------------------------+-------------------+-------------------+-------|
+| 0 - Ikke i Akershus eller ny |             26954 |             14693 | 41640 |
+|   1 - Flyttet ut av Akershus |               195 |                52 |   257 |
+| 2 - Flyttet inn til Akershus |               413 |               127 |   543 |
+| 3 - Flyttet innad i Akershus |               164 |                49 |   218 |
+|    4 - Bodde i samme kommune |              3376 |              1622 |  4995 |
+|   5 - Utvandret fra Akershus |                23 |                18 |    40 |
+|          6 - Død eller annet |                 7 |                 - |     7 |
+|                        Total |             31129 |             16562 | 47685 |
+
+
+
+## Flytting i 2025 etter ankomstperiode
+tabulate st2025 kohort
+|                       st2025 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|------------------------------+-------------------+-------------------+-------|
+| 0 - Ikke i Akershus eller ny |             26790 |             14650 | 41429 |
+|   1 - Flyttet ut av Akershus |               212 |                70 |   281 |
+| 2 - Flyttet inn til Akershus |               376 |               113 |   486 |
+| 3 - Flyttet innad i Akershus |               181 |                60 |   236 |
+|    4 - Bodde i samme kommune |              3528 |              1665 |  5192 |
+|   5 - Utvandret fra Akershus |                42 |                12 |    48 |
+|          6 - Død eller annet |                 8 |                 - |     - |
+|                        Total |             31129 |             16562 | 47685 |
+
+
+
+## Flytting i 2025 etter landbakgrunn
+tabulate st2025 land
+|                       st2025 | 1 - Syria | 2 - Eritrea | 3 - Afghanistan | 4 - Andre land | Total |
+|------------------------------+-----------+-------------+-----------------+----------------+-------|
+| 0 - Ikke i Akershus eller ny |     20105 |        4734 |            3312 |          13280 | 41429 |
+|   1 - Flyttet ut av Akershus |       122 |          40 |              40 |             85 |   281 |
+| 2 - Flyttet inn til Akershus |       227 |          62 |              59 |            141 |   486 |
+| 3 - Flyttet innad i Akershus |       101 |          35 |              42 |             64 |   236 |
+|    4 - Bodde i samme kommune |      2230 |         773 |             495 |           1700 |  5192 |
+|   5 - Utvandret fra Akershus |        21 |           - |               5 |             20 |    48 |
+|                        Total |     22803 |        5641 |            3940 |          15291 | 47685 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2023
+Antall etter bosted 1.1.2023.
+tabulate reg2023 kohort if st2023 == '2'
+|                 reg2023 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |               109 |                 5 |   121 |
+| 5 - Østfold og Buskerud |                38 |                 7 |    50 |
+|    6 - Resten av landet |               274 |                93 |   371 |
+|                   Total |               421 |               114 |   540 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2024
+tabulate reg2024 kohort if st2024 == '2'
+|                 reg2024 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |               110 |                20 |   129 |
+| 5 - Østfold og Buskerud |                68 |                19 |    88 |
+|    6 - Resten av landet |               228 |                90 |   314 |
+|                   Total |               406 |               126 |   536 |
+
+
+
+## Hvor kom innflytterne til Akershus fra? Flytting i 2025
+tabulate reg2025 kohort if st2025 == '2'
+|                 reg2025 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |               127 |                22 |   147 |
+| 5 - Østfold og Buskerud |                50 |                12 |    70 |
+|    6 - Resten av landet |               196 |                74 |   259 |
+|                   Total |               372 |               107 |   488 |
+
+
+
+## Hvor flyttet utflytterne fra Akershus? Flytting i 2023
+Antall etter bosted 1.1.2024.
+tabulate reg2024 kohort if st2023 == '1'
+|                 reg2024 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |                88 |                18 |   120 |
+| 5 - Østfold og Buskerud |                82 |                28 |   116 |
+|    6 - Resten av landet |                52 |                18 |    72 |
+|                   Total |               229 |                66 |   302 |
+
+
+
+## Hvor flyttet utflytterne fra Akershus? Flytting i 2024
+tabulate reg2025 kohort if st2024 == '1'
+|                 reg2025 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |               100 |                24 |   121 |
+| 5 - Østfold og Buskerud |                54 |                20 |    79 |
+|    6 - Resten av landet |                47 |                15 |    60 |
+|                   Total |               202 |                54 |   261 |
+
+
+
+## Hvor flyttet utflytterne fra Akershus? Flytting i 2025
+tabulate reg2026 kohort if st2025 == '1'
+|                 reg2026 | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-------------------------+-------------------+-------------------+-------|
+|                3 - Oslo |                82 |                24 |   109 |
+| 5 - Østfold og Buskerud |                72 |                19 |    83 |
+|    6 - Resten av landet |                59 |                19 |    81 |
+|                   Total |               218 |                70 |   281 |
+
+
+
+## Flytting per Akershus-kommune i 2023
+Innflytting og nye gjelder tilflyttingskommunen, de andre kolonnene kommunen 1.1.2023. Nye står i
+kolonnen «Ikke i Akershus eller ny».
+tabulate kom2023 st2023 if kom2023 != 'ikke'
+|               kom2023 | 0 - Ikke i Akershus eller ny | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | 6 - Død eller annet | Total |
+|-----------------------+------------------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+---------------------+-------|
+|          3201 - Bærum |                           11 |                         50 |                           89 |                           20 |                       728 |                          - |                   - |   901 |
+|          3203 - Asker |                            - |                         51 |                           38 |                           16 |                       629 |                          6 |                   - |   742 |
+|     3205 - Lillestrøm |                            7 |                         37 |                          139 |                           34 |                       791 |                          - |                   - |  1005 |
+|   3207 - Nordre Follo |                            - |                         28 |                           56 |                            6 |                       440 |                          7 |                   - |   532 |
+|     3209 - Ullensaker |                            - |                         17 |                           55 |                           15 |                       350 |                          - |                   - |   435 |
+|       3212 - Nesodden |                            - |                          5 |                            5 |                            6 |                       110 |                          - |                   - |   122 |
+|          3214 - Frogn |                            - |                         13 |                            - |                            8 |                       104 |                          - |                   - |   116 |
+|         3216 - Vestby |                            - |                          7 |                            9 |                            - |                       131 |                          - |                   - |   150 |
+|             3218 - Ås |                            - |                          6 |                           24 |                            - |                       143 |                          - |                   - |   180 |
+|        3220 - Enebakk |                            - |                          - |                            - |                            - |                        25 |                          - |                   - |    22 |
+|      3222 - Lørenskog |                            - |                         14 |                           58 |                           14 |                       305 |                          - |                   7 |   400 |
+|       3224 - Rælingen |                            - |                         17 |                            8 |                           23 |                       180 |                          - |                   - |   230 |
+| 3226 - Aurskog-Høland |                            - |                          - |                            5 |                            5 |                        84 |                          - |                   - |    99 |
+|            3228 - Nes |                            - |                         14 |                            5 |                            - |                       104 |                          - |                   - |   124 |
+|       3230 - Gjerdrum |                            - |                          7 |                            - |                            - |                        17 |                          - |                   - |    22 |
+|       3232 - Nittedal |                            - |                          8 |                           14 |                            - |                       142 |                          - |                   - |   176 |
+|         3234 - Lunner |                            - |                         15 |                            - |                            6 |                       101 |                          - |                   - |   120 |
+|       3236 - Jevnaker |                            - |                          - |                            5 |                            - |                        88 |                          - |                   - |    90 |
+|      3238 - Nannestad |                            - |                          - |                           11 |                           12 |                        56 |                          - |                   - |    81 |
+|       3240 - Eidsvoll |                            - |                          - |                            8 |                            - |                       113 |                          - |                   - |   130 |
+|         3242 - Hurdal |                            - |                          - |                            - |                            5 |                         7 |                          - |                   - |    12 |
+|           3446 - Gran |                            - |                         18 |                            - |                            5 |                       108 |                          - |                   - |   136 |
+|                 Total |                           24 |                        299 |                          541 |                          200 |                      4739 |                         23 |                   - |  5830 |
+
+
+
+## Flytting per Akershus-kommune i 2024
+tabulate kom2024 st2024 if kom2024 != 'ikke'
+|               kom2024 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | Total |
+|-----------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+-------|
+|          3201 - Bærum |                         35 |                           67 |                           19 |                       772 |                          - |   909 |
+|          3203 - Asker |                         41 |                           43 |                           32 |                       625 |                          5 |   731 |
+|     3205 - Lillestrøm |                         53 |                          112 |                           40 |                       857 |                          - |  1073 |
+|   3207 - Nordre Follo |                         30 |                           50 |                           13 |                       457 |                          - |   550 |
+|     3209 - Ullensaker |                          8 |                           69 |                           31 |                       381 |                          7 |   492 |
+|       3212 - Nesodden |                          6 |                            5 |                            - |                       106 |                          - |   114 |
+|          3214 - Frogn |                          6 |                            7 |                            - |                        94 |                          5 |   110 |
+|         3216 - Vestby |                          8 |                           21 |                            7 |                       128 |                          - |   174 |
+|             3218 - Ås |                         18 |                           13 |                           15 |                       144 |                          6 |   185 |
+|        3220 - Enebakk |                          - |                            9 |                            - |                        28 |                          - |    29 |
+|      3222 - Lørenskog |                         21 |                           56 |                            9 |                       354 |                          - |   446 |
+|       3224 - Rælingen |                         12 |                           24 |                           29 |                       174 |                          - |   235 |
+| 3226 - Aurskog-Høland |                          - |                            - |                            6 |                        86 |                          - |    92 |
+|            3228 - Nes |                          6 |                            6 |                            - |                       108 |                          - |   115 |
+|       3230 - Gjerdrum |                          5 |                            - |                            5 |                        15 |                          - |    14 |
+|       3232 - Nittedal |                         14 |                           16 |                           10 |                       152 |                          5 |   190 |
+|         3234 - Lunner |                          8 |                            - |                            - |                        93 |                          - |   101 |
+|       3236 - Jevnaker |                          7 |                            5 |                            - |                        86 |                          - |    98 |
+|      3238 - Nannestad |                          - |                            5 |                            - |                        66 |                         15 |    87 |
+|       3240 - Eidsvoll |                          5 |                           27 |                            9 |                       129 |                          - |   172 |
+|         3242 - Hurdal |                          - |                            - |                            - |                         8 |                          - |     8 |
+|           3446 - Gran |                          8 |                            7 |                            - |                       108 |                          - |   116 |
+|                 Total |                        253 |                          540 |                          221 |                      4988 |                         42 |  6056 |
+
+
+
+## Flytting per Akershus-kommune i 2025
+tabulate kom2025 st2025 if kom2025 != 'ikke'
+|               kom2025 | 0 - Ikke i Akershus eller ny | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | 3 - Flyttet innad i Akershus | 4 - Bodde i samme kommune | 5 - Utvandret fra Akershus | 6 - Død eller annet | Total |
+|-----------------------+------------------------------+----------------------------+------------------------------+------------------------------+---------------------------+----------------------------+---------------------+-------|
+|          3201 - Bærum |                            - |                         40 |                           61 |                           31 |                       796 |                          7 |                   - |   934 |
+|          3203 - Asker |                            6 |                         37 |                           39 |                           15 |                       621 |                          6 |                   - |   711 |
+|     3205 - Lillestrøm |                            - |                         50 |                          104 |                           29 |                       928 |                         14 |                   - |  1130 |
+|   3207 - Nordre Follo |                            - |                         46 |                           32 |                           13 |                       447 |                          - |                   5 |   552 |
+|     3209 - Ullensaker |                            - |                         20 |                           42 |                           28 |                       419 |                          - |                   6 |   509 |
+|       3212 - Nesodden |                            - |                          5 |                            7 |                            5 |                       103 |                          - |                   - |   107 |
+|          3214 - Frogn |                            - |                          - |                            7 |                            - |                       105 |                          - |                   - |   113 |
+|         3216 - Vestby |                            - |                          9 |                            9 |                            - |                       155 |                          - |                   - |   167 |
+|             3218 - Ås |                            - |                          9 |                           21 |                            6 |                       139 |                          6 |                   - |   187 |
+|        3220 - Enebakk |                            - |                          - |                            - |                            8 |                        23 |                          - |                   - |    35 |
+|      3222 - Lørenskog |                            5 |                         26 |                           74 |                           32 |                       404 |                          7 |                   - |   523 |
+|       3224 - Rælingen |                            - |                          6 |                           22 |                           23 |                       184 |                          - |                   - |   238 |
+| 3226 - Aurskog-Høland |                            - |                          - |                            5 |                            5 |                        89 |                          6 |                   - |   115 |
+|            3228 - Nes |                            - |                          - |                           10 |                            6 |                       119 |                          - |                   - |   137 |
+|       3230 - Gjerdrum |                            - |                          - |                            - |                            - |                        18 |                          6 |                   - |    20 |
+|       3232 - Nittedal |                            - |                          8 |                           14 |                            5 |                       153 |                          - |                   - |   181 |
+|         3234 - Lunner |                            - |                          - |                            - |                            - |                        91 |                          - |                   - |    99 |
+|       3236 - Jevnaker |                            - |                          - |                            - |                            - |                        90 |                          - |                   - |    95 |
+|      3238 - Nannestad |                            - |                          - |                            7 |                            5 |                        74 |                          - |                   - |    83 |
+|       3240 - Eidsvoll |                            - |                          7 |                           26 |                            7 |                       150 |                          - |                   - |   188 |
+|         3242 - Hurdal |                            - |                          - |                            - |                            - |                         7 |                          - |                   - |     7 |
+|           3446 - Gran |                            - |                          5 |                            5 |                            7 |                       102 |                          - |                   - |   113 |
+|                 Total |                            5 |                        279 |                          487 |                          239 |                      5193 |                         45 |                   - |  6249 |
+
+
+
+// ---------------------------------------------------------------------
+// 3. Hvem flytter? Voksne 18–66 år, flytting i 2025.
+//    Situasjonen før flyttingen: november og desember 2024 og året 2024.
+//    Situasjonen etter flyttingen: desember 2025.
+// ---------------------------------------------------------------------
+clone-dataset flykt hvem
+use hvem
+keep if alder >= 18 & alder <= 66
+
+generate hg = '0'
+replace hg = '5' if ak2025 == '0' & ak2026 == '0' & bo2025 == bo2026
+replace hg = '4' if st2025 == '4'
+replace hg = '3' if st2025 == '3'
+replace hg = '2' if st2025 == '2'
+replace hg = '1' if st2025 == '1'
+keep if hg != '0'
+define-labels hgtxt '1' 'Flyttet ut av Akershus' '2' 'Flyttet inn til Akershus' '3' 'Flyttet innad i Akershus' '4' 'Ble boende i Akershus' '5' 'Ble boende i resten av landet'
+assign-labels hg hgtxt
+
+import fdb/ARBSTATUS_PERS_STATUS8 2024-11-16 as status2024
+import fdb/SOSHJLPZFDT_BIDB 2024-12-31 as bidb2024
+import fdb/SOSHJELP_BIDRAG 2024-12-31 as bidrag_des2024
+import fdb/SOSHJELP_BIDRAG 2025-12-31 as bidrag_des2025
+import fdb/NUDB_BU 2024-08-01 as nus
+
+generate s2 = substr(status2024,1,2)
+generate s4 = substr(status2024,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+// Personer uten status i november 2024 ligger i kategori 8. De er for få til en egen kategori.
+define-labels arbtxt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent eller ikke registrert'
+assign-labels arb arbtxt
+
+generate sos2024 = 1
+replace sos2024 = 0 if sysmiss(bidb2024)
+generate sosdes2024 = 1
+replace sosdes2024 = 0 if sysmiss(bidrag_des2024)
+generate sosdes2025 = 1
+replace sosdes2025 = 0 if sysmiss(bidrag_des2025)
+
+generate nus1 = substr(nus,1,1)
+generate utd = '9'
+replace utd = '1' if inlist(nus1, '0', '1', '2')
+replace utd = '2' if inlist(nus1, '3', '4', '5')
+replace utd = '3' if inlist(nus1, '6', '7', '8')
+define-labels utdtxt '1' 'Grunnskole eller lavere' '2' 'Videregående' '3' 'Høyere utdanning' '9' 'Ukjent'
+assign-labels utd utdtxt
+
+define-labels kjonntxt '1' 'Menn' '2' 'Kvinner'
+assign-labels kjonn kjonntxt
+
+## Hvem flytter? Antall voksne 18–66 år i hver gruppe, flytting i 2025
+Sammenlign innflytterne med begge gruppene som ble boende: dem i Akershus og dem i resten av landet.
+tabulate hg kohort
+|                                hg | 1 - Kom 2015-2017 | 2 - Kom 2018-2022 | Total |
+|-----------------------------------+-------------------+-------------------+-------|
+|        1 - Flyttet ut av Akershus |               201 |                53 |   252 |
+|      2 - Flyttet inn til Akershus |               340 |                83 |   422 |
+|      3 - Flyttet innad i Akershus |               160 |                52 |   211 |
+|         4 - Ble boende i Akershus |              3005 |              1129 |  4131 |
+| 5 - Ble boende i resten av landet |             20285 |              8601 | 28884 |
+|                             Total |             23985 |              9919 | 33906 |
+
+
+
+## Kjønn etter gruppe
+Prosent per rad.
+tabulate hg kjonn, rowpct
+|                                hg |          1 - Menn |        2 - Kvinner | Total |
+|-----------------------------------+-------------------+--------------------+-------|
+|        1 - Flyttet ut av Akershus | 73.80952380952381 | 28.571428571428573 |   100 |
+|      2 - Flyttet inn til Akershus | 74.17061611374407 | 26.540284360189574 |   100 |
+|      3 - Flyttet innad i Akershus | 81.99052132701422 | 23.222748815165875 |   100 |
+|         4 - Ble boende i Akershus | 64.92374727668846 |  35.07625272331155 |   100 |
+| 5 - Ble boende i resten av landet | 64.05622489959839 | 35.933388727323084 |   100 |
+|                             Total | 64.46056745118858 |  35.50698991328969 |   100 |
+
+
+
+## Alder 1.1.2025 etter gruppe
+tabulate hg aldgr, rowpct
+|                                hg |       2 - 18-29 år |       3 - 30-44 år |       4 - 45-66 år | Total |
+|-----------------------------------+--------------------+--------------------+--------------------+-------|
+|        1 - Flyttet ut av Akershus | 59.523809523809526 | 33.333333333333336 |  4.365079365079365 |   100 |
+|      2 - Flyttet inn til Akershus |  44.54976303317535 | 46.682464454976305 |   9.24170616113744 |   100 |
+|      3 - Flyttet innad i Akershus |  48.34123222748815 |  39.33649289099526 | 13.744075829383887 |   100 |
+|         4 - Ble boende i Akershus | 31.663035584604213 | 51.149842653110625 | 17.041878479786977 |   100 |
+| 5 - Ble boende i resten av landet | 33.984212712920645 |  48.32433180999862 |  17.66722060656419 |   100 |
+|                             Total | 34.144399221376744 | 48.481094791482334 | 17.368607326136967 |   100 |
+
+
+
+## Landbakgrunn etter gruppe
+tabulate hg land, rowpct
+|                                hg |          1 - Syria |        2 - Eritrea |    3 - Afghanistan |     4 - Andre land | Total |
+|-----------------------------------+--------------------+--------------------+--------------------+--------------------+-------|
+|        1 - Flyttet ut av Akershus |  44.04761904761905 | 15.476190476190476 | 13.095238095238095 | 29.365079365079364 |   100 |
+|      2 - Flyttet inn til Akershus |   45.7345971563981 | 14.928909952606634 | 13.270142180094787 | 24.644549763033176 |   100 |
+|      3 - Flyttet innad i Akershus |  41.23222748815166 |  17.53554502369668 | 16.113744075829384 |  29.38388625592417 |   100 |
+|         4 - Ble boende i Akershus | 43.403534253207454 | 18.252239167271846 |  9.755507141128057 |  28.34664730089567 |   100 |
+| 5 - Ble boende i resten av landet | 50.169644093615844 |  14.76249826893782 |  8.530674421825232 | 26.523334718183076 |   100 |
+|                             Total | 49.197782103462515 | 15.177254763168762 |  8.853890166932107 | 26.759275644428715 |   100 |
+
+
+
+## Utdanning etter gruppe
+Se på andelen «Ukjent» før du tolker resten.
+tabulate hg utd, rowpct
+|                                hg | 1 - Grunnskole eller lavere |   2 - Videregående | 3 - Høyere utdanning |         9 - Ukjent | Total |
+|-----------------------------------+-----------------------------+--------------------+----------------------+--------------------+-------|
+|        1 - Flyttet ut av Akershus |           51.58730158730159 | 24.206349206349206 |    23.41269841269841 |                  - |   100 |
+|      2 - Flyttet inn til Akershus |           48.81516587677725 |  28.19905213270142 |    19.43127962085308 |  3.080568720379147 |   100 |
+|      3 - Flyttet innad i Akershus |           58.29383886255924 | 22.274881516587676 |   15.639810426540285 | 2.3696682464454977 |   100 |
+|         4 - Ble boende i Akershus |          55.676591624304045 | 19.486807068506415 |   19.825708061002178 |  4.938271604938271 |   100 |
+| 5 - Ble boende i resten av landet |           57.60974934219637 |  19.39135853759867 |   17.947652679684253 |  5.030466694363661 |   100 |
+|                             Total |          57.202265085825516 | 19.595351855128886 |   18.229811832713974 |  4.946027251813838 |   100 |
+
+
+
+## Arbeidsstatus november 2024 (før flyttingen)
+tabulate hg arb, rowpct
+|                                hg |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |     4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. | 8 - Ukjent eller ikke registrert | Total |
+|-----------------------------------+--------------------+--------------------------+------------------------+-------------------+----------------------+------------------------------------+----------------------------------+-------|
+|        1 - Flyttet ut av Akershus |  64.28571428571429 |                        - |     13.095238095238095 | 5.158730158730159 |    4.761904761904762 |                 3.9682539682539684 |                8.333333333333334 |   100 |
+|      2 - Flyttet inn til Akershus |  63.74407582938389 |                        - |       9.47867298578199 | 5.687203791469194 |    8.530805687203792 |                 6.6350710900473935 |               3.3175355450236967 |   100 |
+|      3 - Flyttet innad i Akershus |  70.61611374407583 |                        - |      9.004739336492891 | 4.265402843601896 |    5.213270142180095 |                 3.3175355450236967 |               3.3175355450236967 |   100 |
+|         4 - Ble boende i Akershus |  59.18663761801017 |        2.638586298717018 |      8.351488743645607 | 7.165335269910433 |    8.932461873638344 |                  7.673686758654079 |               5.9791817961752605 |   100 |
+| 5 - Ble boende i resten av landet |  57.21852928957208 |       2.4442597978119376 |      8.260628721783686 |   8.6137654064534 |    9.413516133499515 |                  8.246780224345658 |                  5.7921340534552 |   100 |
+|                             Total | 57.697752610157494 |       2.4214003421223382 |       8.29056804105468 | 8.370199964608034 |    9.281543089718634 |                  8.122456202442045 |                5.801333097386893 |   100 |
+
+
+
+## Andel med sosialhjelp i 2024 (året før flyttingen)
+Gj.snitt = andel som fikk økonomisk sosialhjelp. Frekvens = antall voksne i cellen.
+tabulate hg kohort, summarize(sos2024) mean freq
+|                                hg | Statistikk |   1 - Kom 2015-2017 |   2 - Kom 2018-2022 |               Total |
+|-----------------------------------+------------+---------------------+---------------------+---------------------|
+|        1 - Flyttet ut av Akershus |   Gj.snitt | 0.21717171717171718 | 0.21428571428571427 | 0.21653543307086615 |
+|        1 - Flyttet ut av Akershus |   Frekvens |                 201 |                  53 |                 252 |
+|      2 - Flyttet inn til Akershus |   Gj.snitt | 0.23668639053254437 |   0.345679012345679 |  0.2577565632458234 |
+|      2 - Flyttet inn til Akershus |   Frekvens |                 340 |                  83 |                 422 |
+|      3 - Flyttet innad i Akershus |   Gj.snitt | 0.22424242424242424 | 0.30612244897959184 | 0.24299065420560748 |
+|      3 - Flyttet innad i Akershus |   Frekvens |                 160 |                  52 |                 211 |
+|         4 - Ble boende i Akershus |   Gj.snitt | 0.26522462562396004 | 0.40691489361702127 | 0.30389547544156786 |
+|         4 - Ble boende i Akershus |   Frekvens |                3005 |                1129 |                4131 |
+| 5 - Ble boende i resten av landet |   Gj.snitt |  0.2817769450744502 | 0.42267441860465116 |  0.3237310435565404 |
+| 5 - Ble boende i resten av landet |   Frekvens |               20285 |                8601 |               28884 |
+|                             Total |   Gj.snitt | 0.27813906953476736 |  0.4184990921928586 |  0.3191847088667335 |
+|                             Total |   Frekvens |               23985 |                9919 |               33906 |
+
+
+
+## Andel med sosialhjelp i desember 2024 (før flyttingen)
+tabulate hg kohort, summarize(sosdes2024) mean freq
+|                                hg | Statistikk |   1 - Kom 2015-2017 |    2 - Kom 2018-2022 |               Total |
+|-----------------------------------+------------+---------------------+----------------------+---------------------|
+|        1 - Flyttet ut av Akershus |   Gj.snitt |  0.0707070707070707 | 0.017857142857142856 | 0.05905511811023622 |
+|        1 - Flyttet ut av Akershus |   Frekvens |                 201 |                   53 |                 252 |
+|      2 - Flyttet inn til Akershus |   Gj.snitt | 0.07988165680473373 |  0.18518518518518517 | 0.10023866348448687 |
+|      2 - Flyttet inn til Akershus |   Frekvens |                 340 |                   83 |                 422 |
+|      3 - Flyttet innad i Akershus |   Gj.snitt | 0.08484848484848485 | 0.061224489795918366 |  0.0794392523364486 |
+|      3 - Flyttet innad i Akershus |   Frekvens |                 160 |                   52 |                 211 |
+|         4 - Ble boende i Akershus |   Gj.snitt | 0.12512479201331114 |  0.18882978723404256 | 0.14251149286232762 |
+|         4 - Ble boende i Akershus |   Frekvens |                3005 |                 1129 |                4131 |
+| 5 - Ble boende i resten av landet |   Gj.snitt | 0.12045163198895573 |  0.19511627906976745 | 0.14268402465203242 |
+| 5 - Ble boende i resten av landet |   Frekvens |               20285 |                 8601 |               28884 |
+|                             Total |   Gj.snitt | 0.11980990495247623 |  0.19265684890054469 | 0.14111261872455902 |
+|                             Total |   Frekvens |               23985 |                 9919 |               33906 |
+
+
+
+## Andel med sosialhjelp i desember 2025 (etter flyttingen)
+For flytterne er det kommunen de flyttet til som betaler nå.
+tabulate hg kohort, summarize(sosdes2025) mean freq
+|                                hg | Statistikk |   1 - Kom 2015-2017 |    2 - Kom 2018-2022 |               Total |
+|-----------------------------------+------------+---------------------+----------------------+---------------------|
+|        1 - Flyttet ut av Akershus |   Gj.snitt | 0.07575757575757576 |  0.07142857142857142 | 0.07480314960629922 |
+|        1 - Flyttet ut av Akershus |   Frekvens |                 201 |                   53 |                 252 |
+|      2 - Flyttet inn til Akershus |   Gj.snitt | 0.05621301775147929 | 0.037037037037037035 | 0.05250596658711217 |
+|      2 - Flyttet inn til Akershus |   Frekvens |                 340 |                   83 |                 422 |
+|      3 - Flyttet innad i Akershus |   Gj.snitt | 0.04242424242424243 | 0.061224489795918366 | 0.04672897196261682 |
+|      3 - Flyttet innad i Akershus |   Frekvens |                 160 |                   52 |                 211 |
+|         4 - Ble boende i Akershus |   Gj.snitt |  0.1341098169717138 |  0.19946808510638298 | 0.15194773772078393 |
+|         4 - Ble boende i Akershus |   Frekvens |                3005 |                 1129 |                4131 |
+| 5 - Ble boende i resten av landet |   Gj.snitt | 0.12045163198895573 |  0.19674418604651162 | 0.14316875562634165 |
+| 5 - Ble boende i resten av landet |   Frekvens |               20285 |                 8601 |               28884 |
+|                             Total |   Gj.snitt | 0.12035184258796065 |   0.1943715957232197 | 0.14199752227007256 |
+|                             Total |   Frekvens |               23985 |                 9919 |               33906 |
+
+
+
+## Mottakere i desember 2025: beløp i måneden
+p50 = medianbeløp i kroner. Sum = samlet beløp i cellen, som er støylagt.
+tabulate hg kohort if sosdes2025 == 1, summarize(bidrag_des2025) p50 sum freq
+|                                hg | Statistikk |  1 - Kom 2015-2017 |  2 - Kom 2018-2022 |              Total |
+|-----------------------------------+------------+--------------------+--------------------+--------------------|
+|        1 - Flyttet ut av Akershus |   Frekvens |                 11 |                  8 |                 16 |
+|        1 - Flyttet ut av Akershus |        50% |               8894 |                  - |            10064.4 |
+|        1 - Flyttet ut av Akershus |        Sum |           132316.8 |                  - |             205600 |
+|      2 - Flyttet inn til Akershus |   Frekvens |                 20 |                  - |                 17 |
+|      2 - Flyttet inn til Akershus |        50% | 23522.440000000002 |                  - |           23086.22 |
+|      2 - Flyttet inn til Akershus |        Sum |  561656.8421052631 |                  - | 465702.63636363635 |
+|      3 - Flyttet innad i Akershus |   Frekvens |                  7 |                  5 |                 15 |
+|      3 - Flyttet innad i Akershus |        50% |                  - |                  - |            23883.5 |
+|      3 - Flyttet innad i Akershus |        Sum |                  - |                  - |           358252.5 |
+|         4 - Ble boende i Akershus |   Frekvens |                402 |                224 |                626 |
+|         4 - Ble boende i Akershus |        50% | 22834.920000000002 |            21669.8 |            22385.9 |
+|         4 - Ble boende i Akershus |        Sum | 10611660.833746897 |  5767511.182222222 | 16378987.964968152 |
+| 5 - Ble boende i resten av landet |   Frekvens |               2446 |               1695 |               4134 |
+| 5 - Ble boende i resten av landet |        50% |            14833.4 | 15361.380000000001 |            15028.4 |
+| 5 - Ble boende i resten av landet |        Sum | 46402872.762996316 |  33894304.92021277 |  80160884.36517532 |
+|                             Total |   Frekvens |               2891 |               1931 |               4816 |
+|                             Total |        50% | 15638.439999999999 | 16007.280000000002 |           15768.64 |
+|                             Total |        Sum |  57929353.30169726 |  39930764.20290607 |  97737839.80390528 |
+
+

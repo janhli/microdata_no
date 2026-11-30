@@ -1,0 +1,787 @@
+// =====================================================================
+// Fødsler i Akershus 2021–2025 – kjennetegn ved mødrene
+//
+// Populasjon: barn født 2021-01 til og med 2025-12 der mor var bosatt i Akershus
+//             ved fødselen. Bosted ved fødsel = mors bosted 1.1. nærmest fødselen:
+//               født jan–jun år Y -> bosted 1.1.Y
+//               født jul–des år Y -> bosted 1.1.(Y+1)
+//             Kommunenumre fra Viken-perioden (30xx, 2020–2023) er omkodet til 32xx.
+//             Gran (3446) er regnet med, fordi kommunen overføres til Akershus i 2028.
+//
+// Kjennetegn målt ved fødselen (per fødsel):
+//   kommune, mors alder, paritet, fødemåned,
+//   utdanning (1.7. året før fødselen), arbeidsstyrkestatus (4. kvartal året før fødselen),
+//   samlivsstatus (BEFOLKNING_PARSTATUS 1.1. i fødselsåret),
+//   likekjønnede par (gift med kvinne og/eller medmor registrert som barnets andre forelder)
+//   yrkesinntekt og lavinntekt EU-60 (året før fødselsåret), yrke (STYRK08, året før),
+//   foreldrepenger (fødselsåret + året etter, t.o.m. 2024), botid ved fødselen (innvandrere),
+//   introduksjonsprogram i forhold til fødselen
+// Faste kjennetegn ved mor: innvandringskategori, landbakgrunn, innvandringsgrunn
+//
+// To analyseenheter:
+//   - barn: én rad per fødsel (hovedtabellene)
+//   - mor:  én rad per kvinne med minst én fødsel i Akershus i perioden
+//
+// Variabler: se metadata/variabler.csv eller https://microdata.no/discovery/variables
+// Laget 2026-11-03
+// =====================================================================
+
+// Versjon 57 er siste tilgjengelige i analysemiljøet (nov. 2026)
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Alle barn født 2021–2025, koblet til mor
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202101 & faarmnd <= 202512
+
+// fnr_mor er pseudonymisert og kan bare brukes i by() og merge ... on (ikke i if/sysmiss).
+// Barn uten registrert mor får ingen mors-opplysninger og faller bort i bostedsfilteret (steg 3).
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+// Barnets andre forelder (far eller medmor) – brukes til å finne barn med to mødre
+import fdb/BEFOLKNING_FAR_FNR as fnr_far
+
+// Barnets nummer i rekken av barn mor har født (1 = førstefødt)
+import fdb/BEFOLKNING_PARITET as paritet
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+
+// År for bostedsmålingen (1.1. nærmest fødselen)
+generate refaar = fodeaar
+replace refaar = fodeaar + 1 if fodemnd >= 7
+
+// ---------------------------------------------------------------------
+// 2. Mødrene til disse barna (uansett bosted)
+// ---------------------------------------------------------------------
+create-dataset mor
+import fdb/BEFOLKNING_KJOENN as kjonn, values("2")
+
+clone-dataset barn barn_tmp
+use barn_tmp
+collapse (count) faarmnd -> ant_fodsler_norge, by(fnr_mor)
+merge ant_fodsler_norge into mor
+delete-dataset barn_tmp
+
+use mor
+drop if sysmiss(ant_fodsler_norge)
+
+// --- Bosted 1.1.2021–1.1.2026 ---
+for aar in 2021 : 2026
+  let dato = $aar ++ "-01-01"
+  let var = bo ++ $aar
+  import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+// --- Utdanning 1.7.2020–1.7.2024 (NUDB_BU går til 2024-08-01) ---
+for aar in 2020 : 2024
+  let dato = $aar ++ "-07-01"
+  let var = utd ++ $aar
+  import fdb/NUDB_BU $dato as $var
+end
+
+// --- Arbeidsstyrkestatus 4. kvartal 2020–2024 ---
+for aar in 2020 : 2024
+  let dato = $aar ++ "-11-16"
+  let var = status ++ $aar
+  import fdb/ARBSTATUS_PERS_STATUS8 $dato as $var
+end
+
+// --- Parstatus 1.1.2021–1.1.2025 (variabelen går til 2025-01-01) ---
+for aar in 2021 : 2025
+  let dato = $aar ++ "-01-01"
+  let var = par ++ $aar
+  import fdb/BEFOLKNING_PARSTATUS $dato as $var
+end
+
+// --- Yrkesinntekt (lønn + næring, inkl. syke- og foreldrepenger) 2020–2024 ---
+// 0 og uoppgitt er utelatt i variabelen, dvs. missing = ingen yrkesinntekt (eller ikke bosatt 31.12.)
+for aar in 2020 : 2024
+  let dato = $aar ++ "-12-31"
+  let var = yrk ++ $aar
+  import fdb/INNTEKT_WYRKINNT $dato as $var
+end
+
+// --- Foreldrepenger (inkl. svangerskapspenger) 2021–2024 ---
+for aar in 2021 : 2024
+  let dato = $aar ++ "-12-31"
+  let var = fp ++ $aar
+  import fdb/INNTEKT_FORELDREPENGER $dato as $var
+end
+
+// --- Yrke (STYRK08) for lønnstakere, 4. kvartal 2020–2024 ---
+for aar in 2020 : 2024
+  let dato = $aar ++ "-11-16"
+  let var = styrk ++ $aar
+  import fdb/ARBSTATUS_ARB_YRKE_STYRK08 $dato as $var
+end
+
+// --- Faste kjennetegn ---
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as mor_faarmnd
+// Første oppholdsdato i Norge (YYYYMMDD) – til botid for innvandrere
+import fdb/BEFOLKNING_FORSTDATO as mor_forstdato
+
+import fdb/BEFOLKNING_INVKAT as invkat
+generate innvkat = '3'
+replace innvkat = '1' if invkat == 'B'
+replace innvkat = '2' if invkat == 'C'
+replace innvkat = '9' if sysmiss(invkat)
+define-labels innvkattxt '1' 'Innvandrer' '2' 'Norskfødt med innvandrerforeldre' '3' 'Øvrig befolkning' '9' 'Ukjent'
+assign-labels innvkat innvkattxt
+
+// Statsborgerskap finnes bare i a-ordningen (lønnstakere), derfor brukes landbakgrunn
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+destring landbak
+recode landbak (111 120 138 139 140 148 155 156 159/164 = 2) (101/141 144/158 = 1) (203/393 = 3) (143 404/578 = 4) (612 684 = 5) (601/775 = 6) (802/840 = 7) (980 = 8) (990 = 9)
+define-labels vregion 0 'Norge' 1 'EU/EØS' 2 'Europa utenom EU/EØS' 3 'Afrika' 4 'Asia med Tyrkia' 5 'Nord-Amerika' 6 'Sør- og Mellom-Amerika' 7 'Oseania' 8 'Statsløse' 9 'Uoppgitt'
+assign-labels landbak vregion
+
+// Innvandringsgrunn: kun førstegangsinnvandrere fra ikke-nordiske land, 1990–
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+replace inngrunn = 'IR' if sysmiss(inngrunn)
+define-labels inngrunntxt 'ARB' 'Arbeid' 'FAM' 'Familie' 'FLU' 'Flukt' 'UTD' 'Utdanning' 'ANN' 'Annet' 'UKJ' 'Ukjent' 'IR' 'Ikke relevant (ikke innvandrer / nordisk / før 1990)'
+assign-labels inngrunn inngrunntxt
+
+// --- Lavinntekt (EU-60) 2020–2024 ---
+// Median beregnes for hele befolkningen i privathusholdninger (eks. studenthusholdninger) hvert år.
+// Lavinntekt = husholdningsinntekt etter skatt per forbruksenhet under 60 % av medianen.
+for aar in 2020 : 2024
+  let dato = $aar ++ "-12-31"
+  let ivar = ies ++ $aar
+  let lvar = lav ++ $aar
+  create-dataset hushinnt
+  import fdb/INNTEKT_HUSH_IES_EU $dato as $ivar
+  import fdb/INNTEKT_KODE_PRIVATHUSH2 $dato as privhush
+  keep if privhush == '1'
+  drop if sysmiss($ivar)
+  generate alle = 1
+  aggregate (median) $ivar -> median_ies, by(alle)
+  generate $lvar = 0
+  replace $lvar = 1 if $ivar < 0.6 * median_ies
+  merge $ivar $lvar into mor
+  delete-dataset hushinnt
+end
+
+// --- Introduksjonsprogram: første start og siste stopp for mottak av introduksjonsstønad ---
+create-dataset introdata
+// Dekning 2005-01-01 til 2024-12-01 (månedlige data, første i måneden) – sluttdato må ligge innenfor
+import-event fdb/INTROSTFDT_MOTTAK 2005-01-01 to 2024-12-01 as intro
+collapse (min) START@intro -> intro_start (max) STOP@intro -> intro_stopp, by(PERSONID_1)
+merge intro_start intro_stopp into mor
+delete-dataset introdata
+
+use mor
+
+// ---------------------------------------------------------------------
+// 3. Koble mors opplysninger til hver fødsel og velg verdi ved fødselen
+// ---------------------------------------------------------------------
+merge bo2021 bo2022 bo2023 bo2024 bo2025 bo2026 utd2020 utd2021 utd2022 utd2023 utd2024 status2020 status2021 status2022 status2023 status2024 par2021 par2022 par2023 par2024 par2025 mor_faarmnd innvkat landbak inngrunn into barn on fnr_mor
+merge yrk2020 yrk2021 yrk2022 yrk2023 yrk2024 fp2021 fp2022 fp2023 fp2024 styrk2020 styrk2021 styrk2022 styrk2023 styrk2024 ies2020 ies2021 ies2022 ies2023 ies2024 lav2020 lav2021 lav2022 lav2023 lav2024 mor_forstdato intro_start intro_stopp into barn on fnr_mor
+use barn
+
+// Bosted ved fødselen
+generate kommune = '0000'
+for aar in 2021 : 2026
+  let var = bo ++ $aar
+  replace kommune = $var if refaar == $aar
+end
+
+// Viken-numre (2020–2023) -> Akershus-numre (fra 2024)
+recode kommune ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('3029' = '3222') ('3027' = '3224') ('3026' = '3226') ('3034' = '3228') ('3032' = '3230') ('3031' = '3232') ('3054' = '3234') ('3053' = '3236') ('3036' = '3238') ('3035' = '3240') ('3037' = '3242')
+
+generate fylke = substr(kommune,1,2)
+// Gran overføres til Akershus i 2028 og regnes med her
+replace fylke = '32' if kommune == '3446'
+keep if fylke == '32'
+
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' '3200' 'Ukjent kommune i Akershus'
+assign-labels kommune komtxt
+
+// Kjønn på barnets andre forelder (fnr_far). Kvinne = medmor, dvs. barnet har to mødre.
+// Pseudonymet kan ikke testes direkte, så kjønnet hentes via merge ... on fnr_far.
+create-dataset personer_kjonn
+import fdb/BEFOLKNING_KJOENN as kjonn_forelder2
+merge kjonn_forelder2 into barn on fnr_far
+delete-dataset personer_kjonn
+use barn
+
+generate forelder2 = '9'
+replace forelder2 = '1' if kjonn_forelder2 == '1'
+replace forelder2 = '2' if kjonn_forelder2 == '2'
+define-labels forelder2txt '1' 'Far' '2' 'Medmor (to mødre)' '9' 'Ingen registrert forelder 2'
+assign-labels forelder2 forelder2txt
+
+// Utdanning, arbeidsstatus, inntekt, lavinntekt og yrke året før fødselsåret
+generate utd = '0'
+generate status = '0'
+generate styrk = '0'
+generate yrkinnt = 0
+generate ies = 0
+generate lav = 0
+for aar in 2021 : 2025
+  let fjor = $aar - 1
+  let uvar = utd ++ $fjor
+  let svar = status ++ $fjor
+  let yvar = yrk ++ $fjor
+  let kvar = styrk ++ $fjor
+  let ivar = ies ++ $fjor
+  let lvar = lav ++ $fjor
+  replace utd = $uvar if fodeaar == $aar
+  replace status = $svar if fodeaar == $aar
+  replace yrkinnt = $yvar if fodeaar == $aar
+  replace styrk = $kvar if fodeaar == $aar
+  replace ies = $ivar if fodeaar == $aar
+  replace lav = $lvar if fodeaar == $aar
+end
+
+// Foreldrepenger i fødselsåret eller året etter (data t.o.m. 2024)
+generate fp = 0
+for aar in 2021 : 2024
+  let fvar = fp ++ $aar
+  replace fp = fp + $fvar if (fodeaar == $aar | fodeaar + 1 == $aar) & $fvar > 0
+end
+
+// --- Høyeste fullførte utdanning (første siffer i NUS-koden) ---
+generate utd1 = substr(utd,1,1)
+generate utdniv = '1'
+replace utdniv = '2' if utd1 == '1' | utd1 == '2'
+replace utdniv = '3' if utd1 == '3' | utd1 == '4'
+replace utdniv = '4' if utd1 == '5'
+replace utdniv = '5' if utd1 == '6'
+replace utdniv = '6' if utd1 == '7' | utd1 == '8'
+define-labels utdnivtxt '1' 'Uoppgitt / ingen' '2' 'Grunnskole' '3' 'Videregående' '4' 'Fagskole' '5' 'UH kort (til og med 4 år)' '6' 'UH lang (over 4 år) og forsker'
+assign-labels utdniv utdnivtxt
+
+// --- Arbeidsstyrkestatus (koder fra metadata/kodelister.csv) ---
+generate status4 = substr(status,1,4)
+generate arbstatus = '8'
+replace arbstatus = '1' if status4 == '0808' | status4 == '0816' | status4 == '0832' | status4 == '1608'
+replace arbstatus = '2' if status4 == '2408'
+replace arbstatus = '3' if status4 == '3208' | status4 == '3216' | status4 == '3240' | status4 == '4816'
+replace arbstatus = '4' if status4 == '4008'
+replace arbstatus = '5' if status4 == '4848' | status4 == '4864'
+replace arbstatus = '6' if status4 == '5616' | status4 == '5632'
+replace arbstatus = '7' if status4 == '3224' | status4 == '4808' | status4 == '5608' | status4 == '5624' | status4 == '5640' | status4 == '6408' | status4 == '6416' | status4 == '6424' | status4 == '6432'
+define-labels arbstatustxt '1' 'Sysselsatt' '2' 'Registrert ledig' '3' 'Arbeidsmarkedstiltak' '4' 'Under utdanning' '5' 'AAP/uføretrygd' '6' 'AFP/alderspensjon' '7' 'Andre (dagpenger, sykepenger, stønader mv.)' '8' 'Ukjent / ikke bosatt'
+assign-labels arbstatus arbstatustxt
+
+// --- Yrkesinntekt året før fødselsåret (løpende kroner) ---
+// Manglende verdi = ingen yrkesinntekt eller ikke bosatt 31.12. året før
+generate inntgr = '0'
+replace inntgr = '1' if yrkinnt > 0
+replace inntgr = '2' if yrkinnt >= 200000
+replace inntgr = '3' if yrkinnt >= 400000
+replace inntgr = '4' if yrkinnt >= 600000
+replace inntgr = '5' if yrkinnt >= 800000
+replace inntgr = '0' if sysmiss(yrkinnt)
+define-labels inntgrtxt '0' 'Ingen / ikke registrert' '1' 'Under 200 000' '2' '200 000–399 999' '3' '400 000–599 999' '4' '600 000–799 999' '5' '800 000 og over'
+assign-labels inntgr inntgrtxt
+
+// --- Lavinntekt (EU-60) året før fødselsåret ---
+generate lavinnt = '9'
+replace lavinnt = '0' if lav == 0
+replace lavinnt = '1' if lav == 1
+define-labels lavinnttxt '0' 'Ikke lavinntekt' '1' 'Lavinntekt (EU-60)' '9' 'Ukjent / ikke i privathusholdning'
+assign-labels lavinnt lavinnttxt
+
+// --- Foreldrepenger (sjekk mot arbeidstilknytning) ---
+generate fpgr = '0'
+replace fpgr = '1' if fp > 0
+replace fpgr = '9' if fodeaar == 2025
+define-labels fpgrtxt '0' 'Nei (trolig engangsstønad)' '1' 'Ja, foreldrepenger' '9' 'Ikke tilgjengelig (født 2025)'
+assign-labels fpgr fpgrtxt
+
+// --- Yrke (STYRK08, 1 siffer), lønnstakere året før fødselsåret ---
+generate yrke = substr(styrk,1,1)
+replace yrke = 'X' if sysmiss(styrk)
+define-labels yrketxt '0' 'Militære / uoppgitt' '1' 'Ledere' '2' 'Akademiske yrker' '3' 'Høyskoleyrker' '4' 'Kontoryrker' '5' 'Salgs- og serviceyrker' '6' 'Bønder, fiskere mv.' '7' 'Håndverkere' '8' 'Operatører, sjåfører mv.' '9' 'Renholdere, hjelpearbeidere mv.' 'X' 'Ikke lønnstaker'
+assign-labels yrke yrketxt
+
+// --- Botid i Norge ved fødselen (bare innvandrere) ---
+generate botid = fodeaar - int(mor_forstdato/10000) if innvkat == '1'
+generate botidgr = '0'
+replace botidgr = '1' if innvkat == '1' & botid < 2
+replace botidgr = '2' if innvkat == '1' & botid >= 2
+replace botidgr = '3' if innvkat == '1' & botid >= 5
+replace botidgr = '4' if innvkat == '1' & botid >= 10
+replace botidgr = '9' if innvkat == '1' & sysmiss(botid)
+define-labels botidgrtxt '0' 'Ikke innvandrer' '1' 'Under 2 år' '2' '2–4 år' '3' '5–9 år' '4' '10 år eller mer' '9' 'Ukjent'
+assign-labels botidgr botidgrtxt
+
+// --- Introduksjonsprogram (introduksjonsstønad) i forhold til fødselen ---
+// Data går t.o.m. 2024-12; for fødsler i 2025 er "startet etter" ikke observerbart
+generate fodsdato = date(fodeaar, fodemnd, 15)
+generate introgr = '0'
+replace introgr = '1' if intro_start <= fodsdato & (intro_stopp >= fodsdato | sysmiss(intro_stopp))
+replace introgr = '2' if intro_stopp < fodsdato
+replace introgr = '3' if intro_start > fodsdato
+replace introgr = '0' if sysmiss(intro_start)
+define-labels introgrtxt '0' 'Ikke deltatt (2005–2024)' '1' 'I programmet ved fødselen' '2' 'Avsluttet før fødselen' '3' 'Startet etter fødselen'
+assign-labels introgr introgrtxt
+
+// --- Parstatus 1.1. i fødselsåret (før fødselen) ---
+generate parst = '0'
+for aar in 2021 : 2025
+  let pvar = par ++ $aar
+  replace parst = $pvar if fodeaar == $aar
+end
+generate samliv = '9'
+replace samliv = '1' if parst == '1' | parst == '2'
+replace samliv = '2' if parst == '3' | parst == '5' | parst == '6' | parst == '7' | parst == 'u' | parst == 'p'
+replace samliv = '3' if parst == '0'
+replace samliv = '4' if parst == '8'
+define-labels samlivtxt '1' 'Gift / registrert partner' '2' 'Samboer' '3' 'Ikke i par (enslig)' '4' 'Bor som barn hos foreldre' '9' 'Ukjent / ikke bosatt 1.1.'
+assign-labels samliv samlivtxt
+
+// Likekjønnet par: gift/registrert partner i likekjønnet par (PARSTATUS 2) eller medmor registrert.
+// Medmor trengs fordi likekjønnede samboere ikke finnes i PARSTATUS.
+generate likekjonn = '0'
+replace likekjonn = '1' if parst == '2' | forelder2 == '2'
+define-labels jntxt '0' 'Nei' '1' 'Ja'
+assign-labels likekjonn jntxt
+
+// --- Mors alder ved fødselen (år-basert) ---
+generate mor_alder_fodsel = fodeaar - int(mor_faarmnd/100)
+generate aldgr = '1'
+replace aldgr = '2' if mor_alder_fodsel >= 20
+replace aldgr = '3' if mor_alder_fodsel >= 25
+replace aldgr = '4' if mor_alder_fodsel >= 30
+replace aldgr = '5' if mor_alder_fodsel >= 35
+replace aldgr = '6' if mor_alder_fodsel >= 40
+replace aldgr = '9' if sysmiss(mor_alder_fodsel)
+define-labels aldgrtxt '1' 'Under 20' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40 og over' '9' 'Ukjent'
+assign-labels aldgr aldgrtxt
+
+// --- Paritet ---
+generate paritetgr = '4'
+replace paritetgr = '1' if paritet == 1
+replace paritetgr = '2' if paritet == 2
+replace paritetgr = '3' if paritet == 3
+replace paritetgr = '9' if sysmiss(paritet)
+define-labels paritettxt '1' 'Første barn' '2' 'Andre barn' '3' 'Tredje barn' '4' 'Fjerde eller senere' '9' 'Ukjent'
+assign-labels paritetgr paritettxt
+
+// ---------------------------------------------------------------------
+// 4. Mødre med minst én fødsel i Akershus i perioden
+// ---------------------------------------------------------------------
+// Antall barn per mor, og første og siste fødsel (månedsnummer: år*12 + måned)
+generate fodmnr = fodeaar*12 + fodemnd
+clone-dataset barn barn_tmp
+use barn_tmp
+clone-variables fodmnr -> fodmnr_siste
+collapse (count) fodmnr -> ant_fodsler (min) fodmnr -> forste_mnr (max) fodmnr_siste -> siste_mnr, by(fnr_mor)
+merge ant_fodsler forste_mnr siste_mnr into mor
+delete-dataset barn_tmp
+
+use mor
+drop if sysmiss(ant_fodsler)
+
+// Flere barn i perioden. NB: tvillinger telles som to barn med 0 måneder mellom.
+// ant_fodsler teller bare barn født mens mor bodde i Akershus; ant_fodsler_norge teller alle.
+generate flere_barn = '1'
+replace flere_barn = '2' if ant_fodsler >= 2
+define-labels flere_barntxt '1' 'Ett barn' '2' 'To eller flere barn'
+assign-labels flere_barn flere_barntxt
+
+generate mnd_mellom = siste_mnr - forste_mnr if ant_fodsler >= 2
+generate tvilling = '0'
+replace tvilling = '1' if ant_fodsler >= 2 & mnd_mellom == 0
+define-labels tvillingtxt '0' 'Nei' '1' 'Bare tvillinger/flerlinger (0 mnd mellom)'
+assign-labels tvilling tvillingtxt
+
+textblock
+# Fødsler i Akershus 2021–2025 – kjennetegn ved mødrene
+
+Barn født januar 2021 – desember 2025 der mor var bosatt i Akershus, inkludert Gran, ved fødselen (bosted 1.1.
+nærmest fødselen). Del A teller **kvinner** (én rad per mor), del B–I teller **fødsler** (én rad per barn).
+Kjennetegn som utdanning, arbeid og inntekt er målt **året før** fødselsåret.
+
+Alle tall er støylagt av microdata (±5), så små celler kan gi prosenter som ikke summerer til 100.
+«–» = ingen observasjoner (eller prikket).
+
+## A. Mødrene (én rad per kvinne)
+
+### A1. Antall kvinner etter hvor mange barn de fikk i Akershus i perioden
+Tvillinger telles som to barn.
+endblock
+tabulate ant_fodsler, missing
+
+textblock
+### A2. Antall kvinner: barn født i Akershus (rader) mot alle barn født i Norge i perioden (kolonner)
+Tall utenfor diagonalen = kvinnen fikk også barn mens hun bodde utenfor Akershus.
+endblock
+tabulate ant_fodsler ant_fodsler_norge, missing
+
+textblock
+### A3. Kvinner med to eller flere barn i perioden: var alle barna tvillinger/flerlinger?
+Antall kvinner. «Ja» = alle barna født i samme måned.
+endblock
+tabulate tvilling if ant_fodsler >= 2
+
+textblock
+### A4. Måneder mellom første og siste fødsel (kvinner med to eller flere fødsler, uten tvillinger)
+endblock
+summarize mnd_mellom if mnd_mellom > 0
+histogram mnd_mellom if mnd_mellom > 0, discrete
+
+textblock
+### A5. Antall kvinner etter innvandringskategori
+endblock
+tabulate innvkat, missing
+
+textblock
+### A6. Antall kvinner etter landbakgrunn (verdensregion)
+endblock
+tabulate landbak, missing
+
+textblock
+### A7. Antall kvinner etter innvandringsgrunn
+«Ikke relevant» = ikke innvandrer, nordisk statsborger eller kom før 1990.
+endblock
+tabulate inngrunn, missing
+
+textblock
+### A8. Antall kvinner etter landbakgrunn og innvandringskategori
+«Øvrig befolkning» med utenlandsk landbakgrunn = født i Norge med én utenlandsfødt forelder o.l.
+endblock
+tabulate landbak innvkat, missing
+
+textblock
+### A9. Andel kvinner med to eller flere barn i perioden, etter innvandringskategori (radprosent)
+Merk: kvinner som fikk sitt første barn sent i perioden, har hatt kort tid til å få et barn til.
+endblock
+tabulate innvkat flere_barn, missing rowpct
+
+textblock
+### A10. Andel kvinner med to eller flere barn i perioden, etter landbakgrunn (radprosent)
+endblock
+tabulate landbak flere_barn, missing rowpct
+
+textblock
+### A11. Andel kvinner med to eller flere barn i perioden, etter innvandringsgrunn (radprosent)
+endblock
+tabulate inngrunn flere_barn, missing rowpct
+
+// Flagg for flere barn tilbake på hver fødsel (for tabeller etter utdanning, alder, kommune mv.)
+merge flere_barn into barn on fnr_mor
+
+// ---------------------------------------------------------------------
+// 5. Fødsler (én rad per barn)
+// ---------------------------------------------------------------------
+use barn
+
+textblock
+## B. Fødsler: antall, kommune og tidspunkt (én rad per barn)
+
+### B1. Antall fødsler per år (mor bosatt i Akershus)
+endblock
+tabulate fodeaar, missing
+
+textblock
+### B2. Antall fødsler etter kommune og år
+Mors bosted 1.1. nærmest fødselen.
+endblock
+tabulate kommune fodeaar, missing
+
+textblock
+### B3. Fødemåned per år (kolonneprosent = andel av årets fødsler)
+endblock
+tabulate fodemnd fodeaar, missing colpct
+
+textblock
+## C. Mors alder og paritet
+
+### C1. Mors alder ved fødselen (år), alle fødsler
+Alder = fødselsår minus mors fødselsår.
+endblock
+summarize mor_alder_fodsel
+
+textblock
+### C1b. Mors gjennomsnittsalder ved fødselen, per år
+endblock
+tabulate fodeaar, summarize(mor_alder_fodsel) mean freq
+
+textblock
+### C2. Fødsler etter mors alder, per år (kolonneprosent)
+endblock
+tabulate aldgr fodeaar, missing colpct
+
+textblock
+### C3. Fødsler etter paritet (barnets nummer i rekken av mors barn), per år (kolonneprosent)
+2021–2024. `BEFOLKNING_PARITET` er ikke oppdatert for barn født i 2025 (alle mangler).
+endblock
+tabulate paritetgr fodeaar if fodeaar <= 2024, missing colpct
+
+textblock
+### C4. Fødsler etter paritet og mors alder (radprosent), 2021–2024
+endblock
+tabulate aldgr paritetgr if fodeaar <= 2024, missing rowpct
+
+textblock
+## D. Innvandring, utdanning og arbeid
+
+### D1. Fødsler etter mors innvandringskategori, per år (kolonneprosent)
+endblock
+tabulate innvkat fodeaar, missing colpct
+
+textblock
+### D2. Fødsler etter mors landbakgrunn (verdensregion), per år (kolonneprosent)
+endblock
+tabulate landbak fodeaar, missing colpct
+
+textblock
+### D3. Fødsler etter mors innvandringsgrunn, per år (kolonneprosent)
+endblock
+tabulate inngrunn fodeaar, missing colpct
+
+textblock
+### D4. Fødsler etter mors høyeste fullførte utdanning (1.7. året før fødselsåret), per år (kolonneprosent)
+«Uoppgitt / ingen» er i hovedsak innvandrere uten registrert utdanning i Norge.
+endblock
+tabulate utdniv fodeaar, missing colpct
+
+textblock
+### D5. Fødsler etter mors arbeidsstyrkestatus (4. kvartal året før fødselsåret), per år (kolonneprosent)
+«Ukjent / ikke bosatt» = mor var ikke bosatt i Norge i 4. kvartal året før (typisk nylig innvandret).
+endblock
+tabulate arbstatus fodeaar, missing colpct
+
+textblock
+### D6. Fødsler etter kommune og mors innvandringskategori (radprosent)
+endblock
+tabulate kommune innvkat, missing rowpct
+
+textblock
+### D7. Fødsler etter mors landbakgrunn og utdanning (radprosent)
+endblock
+tabulate landbak utdniv, missing rowpct
+
+textblock
+### D8. Fødsler etter mors landbakgrunn og arbeidsstyrkestatus (radprosent)
+endblock
+tabulate landbak arbstatus, missing rowpct
+
+textblock
+### D9. Fødsler etter mors innvandringsgrunn og arbeidsstyrkestatus (radprosent)
+endblock
+tabulate inngrunn arbstatus, missing rowpct
+
+textblock
+### D10. Fødsler etter mors utdanning og arbeidsstyrkestatus (radprosent)
+endblock
+tabulate utdniv arbstatus, missing rowpct
+
+textblock
+### D11. Fødsler etter fødemåned og mors landbakgrunn (kolonneprosent = andel per måned)
+endblock
+tabulate fodemnd landbak, missing colpct
+
+textblock
+## E. Samlivsstatus
+
+Parstatus 1.1. i fødselsåret, altså før fødselen. Ved første barn er mange registrert som samboere uten
+felles barn, og noen par registreres først når barnet er født.
+
+### E1. Fødsler etter mors samlivsstatus, per år (kolonneprosent)
+endblock
+tabulate samliv fodeaar, missing colpct
+
+textblock
+### E2. Fødsler etter mors samlivsstatus og paritet (kolonneprosent), 2021–2024
+Paritet mangler for 2025.
+endblock
+tabulate samliv paritetgr if fodeaar <= 2024, missing colpct
+
+textblock
+### E3. Fødsler etter mors alder og samlivsstatus (radprosent)
+endblock
+tabulate aldgr samliv, missing rowpct
+
+textblock
+### E4. Fødsler etter mors landbakgrunn og samlivsstatus (radprosent)
+endblock
+tabulate landbak samliv, missing rowpct
+
+textblock
+### E5. Fødsler etter mors utdanning og samlivsstatus (radprosent)
+endblock
+tabulate utdniv samliv, missing rowpct
+
+textblock
+## F. Inntekt og lavinntekt
+
+Mors yrkesinntekt (lønn + næring) og husholdningens inntekt året før fødselsåret, i løpende kroner.
+Lavinntekt EU-60 = husholdningsinntekt etter skatt per forbruksenhet under 60 % av medianen i Norge.
+
+### F1. Mors yrkesinntekt året før fødselsåret – bare mødre **med** yrkesinntekt
+Mødre uten yrkesinntekt (ca. 10 %) er ikke med i gjennomsnitt og prosentiler («Antall» < antall fødsler).
+endblock
+summarize yrkinnt
+
+textblock
+### F2. Fødsler etter mors yrkesinntekt i grupper, per år (kolonneprosent)
+Løpende kroner: forskyvningen oppover over tid skyldes delvis lønnsvekst.
+endblock
+tabulate inntgr fodeaar, missing colpct
+
+textblock
+### F3. Mors yrkesinntekt etter innvandringskategori: median (50%) og gjennomsnitt
+Bare mødre med yrkesinntekt.
+endblock
+tabulate innvkat, summarize(yrkinnt) p50 mean
+
+textblock
+### F4. Husholdningsinntekt etter skatt per forbruksenhet, etter mors landbakgrunn: median (50%) og gjennomsnitt
+endblock
+tabulate landbak, summarize(ies) p50 mean
+
+textblock
+### F5. Fødsler der husholdningen hadde lavinntekt året før, per år (kolonneprosent)
+endblock
+tabulate lavinnt fodeaar, missing colpct
+
+textblock
+### F6. Lavinntekt etter mors landbakgrunn (radprosent)
+endblock
+tabulate landbak lavinnt, missing rowpct
+
+textblock
+### F7. Lavinntekt etter mors samlivsstatus (radprosent)
+endblock
+tabulate samliv lavinnt, missing rowpct
+
+textblock
+### F8. Lavinntekt etter mors utdanning (radprosent)
+endblock
+tabulate utdniv lavinnt, missing rowpct
+
+textblock
+### F9. Lavinntekt etter kommune (radprosent)
+endblock
+tabulate kommune lavinnt, missing rowpct
+
+textblock
+## G. Foreldrepenger og yrke
+
+Foreldrepenger i fødselsåret eller året etter. Fødsler i 2025 er utelatt, fordi dataene går til og med
+2024. Kontroll: blant sysselsatte bør nesten alle ha fått foreldrepenger. «Nei» betyr trolig
+engangsstønad.
+
+### G1. Fødsler 2021–2024: foreldrepenger etter mors arbeidsstyrkestatus (radprosent)
+endblock
+tabulate arbstatus fpgr if fodeaar <= 2024, missing rowpct
+
+textblock
+### G2. Fødsler 2021–2024: foreldrepenger etter mors landbakgrunn (radprosent)
+endblock
+tabulate landbak fpgr if fodeaar <= 2024, missing rowpct
+
+textblock
+### G3. Antall fødsler etter mors yrke (STYRK08, hovedgruppe) 4. kvartal året før fødselsåret
+Yrke finnes bare for lønnstakere. «Ikke lønnstaker» = selvstendig, uten arbeid eller ikke bosatt.
+endblock
+tabulate yrke, missing
+
+textblock
+### G4. Fødsler etter mors yrke og innvandringskategori (kolonneprosent)
+endblock
+tabulate yrke innvkat, missing colpct
+
+textblock
+## H. Innvandrere: botid og introduksjonsprogram
+
+Botid = år fra første oppholdsdato i Norge til fødselen. Introduksjonsprogram er målt med
+introduksjonsstønad (2005 – desember 2024).
+
+### H1. Fødsler til innvandrermødre etter mors botid i Norge, per år (kolonneprosent)
+endblock
+tabulate botidgr fodeaar if innvkat == '1', missing colpct
+
+textblock
+### H2. Fødsler til innvandrermødre etter botid og innvandringsgrunn (kolonneprosent)
+endblock
+tabulate botidgr inngrunn if innvkat == '1', missing colpct
+
+textblock
+### H3. Fødsler til innvandrermødre: mors introduksjonsprogram i forhold til fødselen, etter innvandringsgrunn (kolonneprosent)
+Introduksjonsprogrammet er i hovedsak for flyktninger og familiegjenforente med dem.
+endblock
+tabulate introgr inngrunn if innvkat == '1', missing colpct
+
+textblock
+### H4. Fødsler til flyktningmødre: introduksjonsprogram etter mors botid (kolonneprosent)
+endblock
+tabulate introgr botidgr if inngrunn == 'FLU', missing colpct
+
+textblock
+### H5. Fødsler til flyktningmødre: introduksjonsprogram, per år (kolonneprosent)
+For fødsler i 2025 kan vi ikke se om mor startet i programmet etter fødselen.
+endblock
+tabulate introgr fodeaar if inngrunn == 'FLU', missing colpct
+
+textblock
+## I. Likekjønnede par og kvinner med flere barn
+
+Likekjønnet par = gift eller registrert partner i et likekjønnet par 1.1. i fødselsåret, eller barnet
+har registrert medmor. Små tall, derfor grove inndelinger.
+
+### I1. Antall fødsler etter barnets andre forelder: far, medmor eller ingen registrert
+endblock
+tabulate forelder2, missing
+
+textblock
+### I2. Antall fødsler etter barnets andre forelder og mors samlivsstatus
+endblock
+tabulate forelder2 samliv, missing
+
+textblock
+### I3. Andel fødsler i likekjønnede par, per år (kolonneprosent)
+endblock
+tabulate likekjonn fodeaar, missing colpct
+
+textblock
+### I4. Andel fødsler i likekjønnede par, etter mors alder (kolonneprosent)
+endblock
+tabulate likekjonn aldgr, missing colpct
+
+textblock
+### I5. Andel fødsler i likekjønnede par, etter mors utdanning (kolonneprosent)
+endblock
+tabulate likekjonn utdniv, missing colpct
+
+textblock
+### I6. Andel fødsler i likekjønnede par, etter mors innvandringskategori (kolonneprosent)
+endblock
+tabulate likekjonn innvkat, missing colpct
+
+textblock
+### I7. Andel fødsler i likekjønnede par, etter paritet (kolonneprosent), 2021–2024
+endblock
+tabulate likekjonn paritetgr if fodeaar <= 2024, missing colpct
+
+textblock
+### I8–I11: Fødsler der mor fikk to eller flere barn i perioden
+Disse tabellene teller **fødsler**, ikke kvinner. En kvinne med to barn teller to ganger, så andelene
+blir høyere enn i A9–A11 (som teller kvinner). Kvinner som fikk barn sent i perioden, har hatt kort tid
+til å få et barn til.
+
+### I8. Andel fødsler der mor fikk to eller flere barn i perioden, per år (kolonneprosent)
+endblock
+tabulate flere_barn fodeaar, missing colpct
+
+textblock
+### I9. Førstefødte barn: fikk mor ett barn til i perioden? Etter mors alder ved første fødsel (radprosent)
+Bare førstefødte 2021–2024 (paritet mangler for 2025).
+endblock
+tabulate aldgr flere_barn if paritetgr == '1', missing rowpct
+
+textblock
+### I10. Andel fødsler der mor fikk to eller flere barn, etter mors utdanning (radprosent)
+endblock
+tabulate utdniv flere_barn, missing rowpct
+
+textblock
+### I11. Andel fødsler der mor fikk to eller flere barn, etter kommune (radprosent)
+endblock
+tabulate kommune flere_barn, missing rowpct

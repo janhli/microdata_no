@@ -1,0 +1,761 @@
+// =====================================================================
+// Sekundærflytting blant flyktninger som kom 24.2.2022 eller senere (Akershus)
+//
+// Akershus omfatter her også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+//
+// Populasjon: innvandringsgrunn flukt (FLU), første oppholdsdato 24.2.2022 eller senere,
+// bosatt 1.1. minst ett av årene 2023–2026. Familiegjenforente er ikke med.
+//   1 Ukrainere
+//   2 Andre flyktninger
+//
+// Flytting måles som ulik bostedskommune 1.1. i to påfølgende år. Flytting i 2023 = 1.1.2023 til
+// 1.1.2024 (variabler som slutter på 2023).
+//
+// Flyttetype bygger på IMDis første bosettingskommune (INTRO_FORST_BOSETTING_KOMMNR):
+//   1 Til første bosettingskommune: primærbosetting, ikke sekundærflytting
+//   2 Sekundærflytting: personen har allerede vært registrert i første bosettingskommune
+//   3 Før bosetting: flytting til en annen kommune, første bosettingskommune nås senere
+//   4 Uklart: personen er aldri registrert i første bosettingskommune per 1.1. Trolig for det meste
+//     sekundærflytting, der bosettingskommunen ble forlatt mellom to nyttår
+//   9 Ikke i introregisteret: flyttetype er ukjent. Holdes utenfor hovedtallene og vises for seg
+//
+// Variabler: https://microdata.no/discovery/variable/no.ssb.fdb/58/{VARIABELNAVN}
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_INNGRUNN1, BEFOLKNING_FORSTDATO, BEFOLKNING_LANDBAK3GEN,
+//   BEFOLKNING_KJOENN, BEFOLKNING_FOEDSELS_AAR_MND, ARBSTATUS_PERS_STATUS8, SOSHJLPZFDT_BIDB,
+//   SOSHJELP_BIDRAG, NUDB_BU, INTRO_FORST_BOSETTING_KOMMNR
+// Laget 2026-11-05
+// =====================================================================
+
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Bosted og IMDi-kommune. Starter med hele befolkningen fordi hvert ledd i recode må endre
+//    minst 10 enheter.
+// ---------------------------------------------------------------------
+create-dataset flykt
+import fdb/BEFOLKNING_KJOENN as kjonn
+
+for aar in 2023 : 2026
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+// IMDis første bosettingskommune. Siste rapporteringsår brukes først.
+for aar in 2022 : 2025
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+let dato = $aar ++ "-12-31"
+let var = forst ++ $aar
+import fdb/INTRO_FORST_BOSETTING_KOMMNR $dato as $var
+end
+generate forst = forst2025
+replace forst = forst2024 if sysmiss(forst)
+replace forst = forst2023 if sysmiss(forst)
+replace forst = forst2022 if sysmiss(forst)
+
+generate deltok = '1'
+replace deltok = '0' if sysmiss(forst)
+define-labels deltoktxt '0' 'Ikke i introregisteret' '1' 'I introregisteret'
+assign-labels deltok deltoktxt
+
+// Noen gamle IMDi-koder gjelder for få personer til å omkodes alene. Derfor legges IMDi-koden inn i
+// en kopi av bo2023 for hele befolkningen, og hentes tilbake etter omkodingen, bare for deltakerne.
+generate kode = bo2023
+replace kode = forst if deltok == '1'
+
+// Kommunenumre før regionreformen 1.1.2024 -> numre fra 2024.
+// Ålesund (1507) settes til 1508, så bosatte i Haram (1580 fra 2024) telles feilaktig som flyttere.
+// Reglene er kontrollert mot kommunekorrespondanser_1977-2024.csv i github.com/AnalyseABO/dimensjoner.
+recode bo2023 kode ('1507' = '1508') ('3001' = '3101') ('3002' = '3103') ('3003' = '3105') ('3004' = '3107') ('3005' = '3301') ('3006' = '3303') ('3007' = '3305') ('3011' = '3110') ('3012' = '3124') (//...
+replace forst = kode if deltok == '1'
+drop kode
+
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+keep if inngrunn == 'FLU' & forstdato >= 20220224
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025) & sysmiss(bo2026)
+keep if bosatt == 1
+
+generate gruppe = '2'
+replace gruppe = '1' if landbak == '148'
+define-labels gruppetxt '1' 'Ukrainere' '2' 'Andre flyktninger'
+assign-labels gruppe gruppetxt
+
+// Alder 1.1.2025
+generate alder = 2024 - int(faarmnd/100)
+generate aldgr = '4'
+replace aldgr = '1' if alder < 18
+replace aldgr = '2' if alder >= 18 & alder <= 29
+replace aldgr = '3' if alder >= 30 & alder <= 44
+replace aldgr = '5' if alder >= 67
+define-labels aldgrtxt '1' '0-17 år' '2' '18-29 år' '3' '30-44 år' '4' '45-66 år' '5' '67 år og eldre'
+assign-labels aldgr aldgrtxt
+// Alder ved ankomst, for målgruppen 18–55 år i introduksjonsprogrammet
+generate ankalder = int(forstdato/10000) - int(faarmnd/100)
+
+// ---------------------------------------------------------------------
+// 2. Region, flyttestatus og flyttetype
+// ---------------------------------------------------------------------
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+define-labels regtxt '1' 'Råde' '2' 'Kongsberg' '3' 'Oslo' '4' 'Akershus' '5' 'Østfold og Buskerud ellers' '6' 'Resten av landet' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+let regvar = reg ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+generate $regvar = '6'
+replace $regvar = '5' if inlist(substr($bovar,1,2), '31', '33')
+replace $regvar = '4' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $regvar = '3' if $bovar == '0301'
+replace $regvar = '2' if $bovar == '3303'
+replace $regvar = '1' if $bovar == '3112'
+replace $regvar = '9' if sysmiss($bovar)
+assign-labels $regvar regtxt
+end
+
+// Har personen vært registrert i første bosettingskommune per 1.1. dette året eller tidligere?
+generate hv2023 = 0
+replace hv2023 = 1 if bo2023 == forst & ak2023 != '9'
+replace hv2023 = 0 if deltok == '0'
+for aar in 2024 : 2026
+let forrige = $aar - 1
+let h0 = hv ++ $forrige
+let h1 = hv ++ $aar
+let b1 = bo ++ $aar
+let a1 = ak ++ $aar
+generate $h1 = $h0
+replace $h1 = 1 if $b1 == forst & $a1 != '9'
+replace $h1 = 0 if deltok == '0'
+let forrige = $aar - 1
+let h0 = hv ++ $forrige
+let h1 = hv ++ $aar
+let b1 = bo ++ $aar
+let a1 = ak ++ $aar
+generate $h1 = $h0
+replace $h1 = 1 if $b1 == forst & $a1 != '9'
+replace $h1 = 0 if deltok == '0'
+let forrige = $aar - 1
+let h0 = hv ++ $forrige
+let h1 = hv ++ $aar
+let b1 = bo ++ $aar
+let a1 = ak ++ $aar
+generate $h1 = $h0
+replace $h1 = 1 if $b1 == forst & $a1 != '9'
+replace $h1 = 0 if deltok == '0'
+end
+
+define-labels sttxt '0' 'Ikke i Akershus' '1' 'Flyttet ut av Akershus' '2' 'Flyttet inn til Akershus' '3' 'Flyttet innad i Akershus' '4' 'Bodde i samme kommune' '5' 'Utvandret eller død' '7' 'Ny i Akershus (ikke bosatt 1.1.)'
+define-labels fttxt '0' 'Flyttet ikke' '1' 'Til første bosettingskommune' '2' 'Sekundærflytting' '3' 'Før bosetting' '4' 'Uklart' '9' 'Ikke i introregisteret'
+define-labels komtxt '3201' 'Bærum' '3203' 'Asker' '3205' 'Lillestrøm' '3207' 'Nordre Follo' '3209' 'Ullensaker' '3212' 'Nesodden' '3214' 'Frogn' '3216' 'Vestby' '3218' 'Ås' '3220' 'Enebakk' '3222' 'Lørenskog' '3224' 'Rælingen' '3226' 'Aurskog-Høland' '3228' 'Nes' '3230' 'Gjerdrum' '3232' 'Nittedal' '3234' 'Lunner' '3236' 'Jevnaker' '3238' 'Nannestad' '3240' 'Eidsvoll' '3242' 'Hurdal' '3446' 'Gran' 'ikke' 'Utenfor Akershus'
+
+for aar in 2023 : 2025
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let h1 = hv ++ $aar
+let st = st ++ $aar
+let ft = ft ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '5' if $a1 == '1' & $a2 == '9'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Flyttetype for alle som flyttet mellom kommuner i Norge
+generate $ft = '0'
+replace $ft = '4' if $a1 != '9' & $a2 != '9' & $b1 != $b2
+replace $ft = '3' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & hv2026 == 1
+replace $ft = '1' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $b2 == forst & $h1 == 0
+replace $ft = '2' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $h1 == 1
+replace $ft = '9' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & deltok == '0'
+assign-labels $ft fttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let h1 = hv ++ $aar
+let st = st ++ $aar
+let ft = ft ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '5' if $a1 == '1' & $a2 == '9'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Flyttetype for alle som flyttet mellom kommuner i Norge
+generate $ft = '0'
+replace $ft = '4' if $a1 != '9' & $a2 != '9' & $b1 != $b2
+replace $ft = '3' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & hv2026 == 1
+replace $ft = '1' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $b2 == forst & $h1 == 0
+replace $ft = '2' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $h1 == 1
+replace $ft = '9' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & deltok == '0'
+assign-labels $ft fttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+let neste = $aar + 1
+let b1 = bo ++ $aar
+let b2 = bo ++ $neste
+let a1 = ak ++ $aar
+let a2 = ak ++ $neste
+let h1 = hv ++ $aar
+let st = st ++ $aar
+let ft = ft ++ $aar
+let kom = kom ++ $aar
+generate $st = '0'
+replace $st = '4' if $a1 == '1' & $a2 == '1'
+replace $st = '3' if $a1 == '1' & $a2 == '1' & $b1 != $b2
+replace $st = '1' if $a1 == '1' & $a2 == '0'
+replace $st = '2' if $a1 == '0' & $a2 == '1'
+replace $st = '5' if $a1 == '1' & $a2 == '9'
+replace $st = '7' if $a1 == '9' & $a2 == '1'
+assign-labels $st sttxt
+// Flyttetype for alle som flyttet mellom kommuner i Norge
+generate $ft = '0'
+replace $ft = '4' if $a1 != '9' & $a2 != '9' & $b1 != $b2
+replace $ft = '3' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & hv2026 == 1
+replace $ft = '1' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $b2 == forst & $h1 == 0
+replace $ft = '2' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & $h1 == 1
+replace $ft = '9' if $a1 != '9' & $a2 != '9' & $b1 != $b2 & deltok == '0'
+assign-labels $ft fttxt
+// Akershus-kommunen flyttingen gjelder: tilflyttingskommune ved innflytting, ellers kommunen 1.1.
+generate $kom = 'ikke'
+replace $kom = $b1 if $a1 == '1'
+replace $kom = $b2 if $a1 != '1' & $a2 == '1'
+assign-labels $kom komtxt
+end
+
+# Sekundærflytting blant flyktninger som kom 2022 eller senere
+
+Alle tall er støylagt, så celler under ca. 30 er usikre. Akershus omfatter også Gran, som overføres til
+fylket i 2028. Flytting måles mellom 1.1. i to påfølgende år.
+
+**Flyttetype** bygger på IMDis første bosettingskommune:
+- **Til første bosettingskommune:** primærbosetting, ikke sekundærflytting.
+- **Sekundærflytting:** personen har allerede vært registrert i første bosettingskommune.
+- **Før bosetting:** flytting til en annen kommune, første bosettingskommune nås senere.
+- **Uklart:** personen er aldri registrert i første bosettingskommune per 1.1.
+- **Ikke i introregisteret:** flyttetype er ukjent.
+
+## Hvor mange er i introregisteret?
+tabulate gruppe deltok, rowpct
+|                gruppe | 0 - Ikke i introregisteret | 1 - I introregisteret | Total |
+|-----------------------+----------------------------+-----------------------+-------|
+|         1 - Ukrainere |          54.12905532219144 |     45.87988202699079 |   100 |
+| 2 - Andre flyktninger |         50.203006693734224 |     49.82991331065511 |   100 |
+|                 Total |          53.45342836990014 |     46.54471544715447 |   100 |
+
+
+## Målgruppen: 18–55 år ved ankomst. Hvor mange er i introregisteret?
+Alder er årstall for ankomst minus fødselsår. Prosent per rad.
+tabulate gruppe deltok if ankalder >= 18 & ankalder <= 55, rowpct
+|                gruppe | 0 - Ikke i introregisteret | 1 - I introregisteret | Total |
+|-----------------------+----------------------------+-----------------------+-------|
+|         1 - Ukrainere |         23.471873261857727 |     76.51661903757264 |   100 |
+| 2 - Andre flyktninger |         12.613681296955319 |     87.27758007117438 |   100 |
+|                 Total |         21.731167767121306 |     78.28168425787588 |   100 |
+
+
+
+## Inn- og utflytting i 2023 etter flyttetype
+Antall flyttinger over fylkesgrensen, etter flyktninggruppe.
+tabulate gruppe st2023 ft2023 if inlist(st2023, '1', '2')
+|                gruppe |                           ft2023 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | Total |
+|-----------------------+----------------------------------+----------------------------+------------------------------+-------|
+|         1 - Ukrainere | 1 - Til første bosettingskommune |                        101 |                           78 |   175 |
+|         1 - Ukrainere |             2 - Sekundærflytting |                         12 |                           22 |    37 |
+|         1 - Ukrainere |                       4 - Uklart |                          - |                            - |     - |
+|         1 - Ukrainere |       9 - Ikke i introregisteret |                        107 |                          140 |   250 |
+| 2 - Andre flyktninger | 1 - Til første bosettingskommune |                          8 |                           39 |    48 |
+| 2 - Andre flyktninger |             2 - Sekundærflytting |                          - |                            5 |     5 |
+| 2 - Andre flyktninger |                       4 - Uklart |                          - |                            7 |     7 |
+| 2 - Andre flyktninger |       9 - Ikke i introregisteret |                         13 |                           31 |    41 |
+|                 Total |                            Total |                        237 |                          328 |   568 |
+
+
+
+## Inn- og utflytting i 2024 etter flyttetype
+tabulate gruppe st2024 ft2024 if inlist(st2024, '1', '2')
+|                gruppe |                           ft2024 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | Total |
+|-----------------------+----------------------------------+----------------------------+------------------------------+-------|
+|         1 - Ukrainere | 1 - Til første bosettingskommune |                         76 |                          322 |   386 |
+|         1 - Ukrainere |             2 - Sekundærflytting |                         39 |                           53 |    86 |
+|         1 - Ukrainere |                       4 - Uklart |                          - |                            5 |     5 |
+|         1 - Ukrainere |       9 - Ikke i introregisteret |                         94 |                          397 |   490 |
+| 2 - Andre flyktninger | 1 - Til første bosettingskommune |                          6 |                          123 |   120 |
+| 2 - Andre flyktninger |             2 - Sekundærflytting |                          6 |                           11 |    14 |
+| 2 - Andre flyktninger |                       4 - Uklart |                          - |                            - |     - |
+| 2 - Andre flyktninger |       9 - Ikke i introregisteret |                         16 |                           75 |    83 |
+|                 Total |                            Total |                        215 |                          987 |  1196 |
+
+
+
+## Inn- og utflytting i 2025 etter flyttetype
+tabulate gruppe st2025 ft2025 if inlist(st2025, '1', '2')
+|                gruppe |                           ft2025 | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | Total |
+|-----------------------+----------------------------------+----------------------------+------------------------------+-------|
+|         1 - Ukrainere | 1 - Til første bosettingskommune |                          - |                          118 |   118 |
+|         1 - Ukrainere |             2 - Sekundærflytting |                         69 |                          104 |   162 |
+|         1 - Ukrainere |                       4 - Uklart |                          - |                            5 |     5 |
+|         1 - Ukrainere |       9 - Ikke i introregisteret |                         54 |                          276 |   331 |
+| 2 - Andre flyktninger | 1 - Til første bosettingskommune |                          5 |                           43 |    47 |
+| 2 - Andre flyktninger |             2 - Sekundærflytting |                         17 |                           31 |    43 |
+| 2 - Andre flyktninger |                       4 - Uklart |                          - |                            - |     - |
+| 2 - Andre flyktninger |       9 - Ikke i introregisteret |                         14 |                           70 |    91 |
+|                 Total |                            Total |                        164 |                          638 |   797 |
+
+
+
+## Flytting innad i Akershus i 2025 etter flyttetype
+tabulate gruppe ft2025 if st2025 == '3'
+|                gruppe | 2 - Sekundærflytting | 9 - Ikke i introregisteret | Total |
+|-----------------------+----------------------+----------------------------+-------|
+|         1 - Ukrainere |                   37 |                         26 |    69 |
+| 2 - Andre flyktninger |                    5 |                         11 |    20 |
+|                 Total |                   48 |                         46 |    92 |
+
+
+
+## Flytting per Akershus-kommune i 2024: bare sekundærflytting
+Innflytting gjelder tilflyttingskommunen, de andre kolonnene kommunen 1.1.2024.
+tabulate kom2024 st2024 if ft2024 == '2' & inlist(st2024, '1', '2', '3')
+
+
+## Flytting per Akershus-kommune i 2025: bare sekundærflytting
+tabulate kom2025 st2025 if ft2025 == '2' & inlist(st2025, '1', '2', '3')
+
+
+## Hvor kom sekundærflytterne til Akershus fra? Flytting i 2025
+Antall etter bosted 1.1.2025.
+tabulate reg2025 gruppe if st2025 == '2' & ft2025 == '2'
+|                        reg2025 | 1 - Ukrainere | 2 - Andre flyktninger | Total |
+|--------------------------------+---------------+-----------------------+-------|
+|                       3 - Oslo |            40 |                     5 |    48 |
+| 5 - Østfold og Buskerud ellers |            10 |                     5 |    17 |
+|           6 - Resten av landet |            49 |                    13 |    72 |
+|                          Total |           100 |                    35 |   137 |
+
+
+
+## Hvor flyttet sekundærflytterne fra Akershus? Flytting i 2025
+Antall etter bosted 1.1.2026.
+tabulate reg2026 gruppe if st2025 == '1' & ft2025 == '2'
+|                        reg2026 | 1 - Ukrainere | 2 - Andre flyktninger | Total |
+|--------------------------------+---------------+-----------------------+-------|
+|                  2 - Kongsberg |             5 |                     - |     5 |
+|                       3 - Oslo |            26 |                     9 |    31 |
+| 5 - Østfold og Buskerud ellers |             5 |                     7 |    10 |
+|           6 - Resten av landet |            28 |                     5 |    38 |
+|                          Total |            68 |                    11 |    84 |
+
+
+
+## Uten IMDi-kommune: inn- og utflytting i 2024
+Personer utenfor introregisteret. Flyttetypen er ukjent, så disse er ikke med i hovedtallene.
+tabulate st2024 gruppe if deltok == '0' & inlist(st2024, '1', '2')
+|                       st2024 | 1 - Ukrainere | 2 - Andre flyktninger | Total |
+|------------------------------+---------------+-----------------------+-------|
+|   1 - Flyttet ut av Akershus |            90 |                    14 |   104 |
+| 2 - Flyttet inn til Akershus |           394 |                    75 |   476 |
+|                        Total |           494 |                    83 |   571 |
+
+
+
+## Uten IMDi-kommune: inn- og utflytting i 2025
+tabulate st2025 gruppe if deltok == '0' & inlist(st2025, '1', '2')
+|                       st2025 | 1 - Ukrainere | 2 - Andre flyktninger | Total |
+|------------------------------+---------------+-----------------------+-------|
+|   1 - Flyttet ut av Akershus |            57 |                    23 |    80 |
+| 2 - Flyttet inn til Akershus |           267 |                    66 |   345 |
+|                        Total |           329 |                    87 |   422 |
+
+
+
+## Uten IMDi-kommune: alder blant inn- og utflyttere i 2025
+tabulate aldgr st2025 if deltok == '0' & inlist(st2025, '1', '2')
+|              aldgr | 1 - Flyttet ut av Akershus | 2 - Flyttet inn til Akershus | Total |
+|--------------------+----------------------------+------------------------------+-------|
+|        1 - 0-17 år |                         38 |                          179 |   223 |
+|       2 - 18-29 år |                         17 |                           43 |    61 |
+|       3 - 30-44 år |                          9 |                           26 |    31 |
+|       4 - 45-66 år |                         14 |                           59 |    65 |
+| 5 - 67 år og eldre |                          5 |                           30 |    34 |
+|              Total |                         80 |                          345 |   422 |
+
+
+
+// ---------------------------------------------------------------------
+// 3. Hvem flytter? Voksne 18–66 år som har vært i første bosettingskommune, flytting i 2025.
+//    Situasjonen før flyttingen: november og desember 2024 og året 2024.
+//    Situasjonen etter flyttingen: desember 2025.
+// ---------------------------------------------------------------------
+clone-dataset flykt hvem
+use hvem
+keep if alder >= 18 & alder <= 66 & hv2025 == 1
+
+generate hg = '0'
+replace hg = '5' if ak2025 == '0' & ak2026 == '0' & bo2025 == bo2026
+replace hg = '4' if st2025 == '4'
+replace hg = '3' if st2025 == '3' & ft2025 == '2'
+replace hg = '2' if st2025 == '2' & ft2025 == '2'
+replace hg = '1' if st2025 == '1' & ft2025 == '2'
+keep if hg != '0'
+define-labels hgtxt '1' 'Sekundærflytting ut av Akershus' '2' 'Sekundærflytting inn til Akershus' '3' 'Sekundærflytting innad i Akershus' '4' 'Ble boende i Akershus' '5' 'Ble boende i resten av landet'
+assign-labels hg hgtxt
+
+import fdb/ARBSTATUS_PERS_STATUS8 2024-11-16 as status2024
+import fdb/SOSHJLPZFDT_BIDB 2024-12-31 as bidb2024
+import fdb/SOSHJELP_BIDRAG 2024-12-31 as bidrag_des2024
+import fdb/SOSHJELP_BIDRAG 2025-12-31 as bidrag_des2025
+import fdb/NUDB_BU 2024-08-01 as nus
+
+generate s2 = substr(status2024,1,2)
+generate s4 = substr(status2024,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+replace arb = '9' if sysmiss(status2024)
+define-labels arbtxt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent' '9' 'Ikke registrert november 2024'
+assign-labels arb arbtxt
+
+generate sos2024 = 1
+replace sos2024 = 0 if sysmiss(bidb2024)
+generate sosdes2024 = 1
+replace sosdes2024 = 0 if sysmiss(bidrag_des2024)
+generate sosdes2025 = 1
+replace sosdes2025 = 0 if sysmiss(bidrag_des2025)
+
+generate nus1 = substr(nus,1,1)
+generate utd = '9'
+replace utd = '1' if inlist(nus1, '0', '1', '2')
+replace utd = '2' if inlist(nus1, '3', '4', '5')
+replace utd = '3' if inlist(nus1, '6', '7', '8')
+define-labels utdtxt '1' 'Grunnskole eller lavere' '2' 'Videregående' '3' 'Høyere utdanning' '9' 'Ukjent'
+assign-labels utd utdtxt
+
+define-labels kjonntxt '1' 'Menn' '2' 'Kvinner'
+assign-labels kjonn kjonntxt
+
+## Hvem flytter? Antall voksne 18–66 år i hver gruppe, flytting i 2025
+Bare personer som har vært i første bosettingskommune. Sammenlign innflytterne med begge gruppene som ble
+boende: dem i Akershus og dem i resten av landet, der de fleste innflytterne kom fra.
+tabulate hg gruppe
+|                                    hg | 1 - Ukrainere | 2 - Andre flyktninger | Total |
+|---------------------------------------+---------------+-----------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |            70 |                    11 |    80 |
+| 2 - Sekundærflytting inn til Akershus |           102 |                    29 |   130 |
+| 3 - Sekundærflytting innad i Akershus |            38 |                     6 |    44 |
+|             4 - Ble boende i Akershus |          2673 |                  1070 |  3742 |
+|     5 - Ble boende i resten av landet |         29034 |                  6700 | 35738 |
+|                                 Total |         31910 |                  7828 | 39745 |
+
+
+
+## Kjønn etter gruppe
+Prosent per rad.
+tabulate hg kjonn, rowpct
+|                                    hg |           1 - Menn |        2 - Kvinner | Total |
+|---------------------------------------+--------------------+--------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |              46.25 |                 65 |   100 |
+| 2 - Sekundærflytting inn til Akershus |                 40 |  56.92307692307692 |   100 |
+| 3 - Sekundærflytting innad i Akershus |  43.18181818181818 |  61.36363636363637 |   100 |
+|             4 - Ble boende i Akershus |  43.31908070550508 | 56.814537680384824 |   100 |
+|     5 - Ble boende i resten av landet | 42.187587441938554 |  57.79282556382562 |   100 |
+|                                 Total |  42.27953201660586 |  57.68524342684614 |   100 |
+
+
+
+## Alder 1.1.2025 etter gruppe
+tabulate hg aldgr, rowpct
+|                                    hg |       2 - 18-29 år |       3 - 30-44 år |       4 - 45-66 år | Total |
+|---------------------------------------+--------------------+--------------------+--------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |               47.5 |                 45 |                 15 |   100 |
+| 2 - Sekundærflytting inn til Akershus |                 40 |  44.61538461538461 | 14.615384615384615 |   100 |
+| 3 - Sekundærflytting innad i Akershus |                 50 |  38.63636363636363 | 11.363636363636363 |   100 |
+|             4 - Ble boende i Akershus | 28.514163548904328 | 49.759486905398184 | 21.913415285943344 |   100 |
+|     5 - Ble boende i resten av landet | 25.060160053724328 | 50.254630925065754 | 24.665622026974088 |   100 |
+|                                 Total | 25.505094980500694 |   50.1698326833564 | 24.332620455403195 |   100 |
+
+
+
+## Utdanning etter gruppe
+Se på andelen «Ukjent» før du tolker resten.
+tabulate hg utd, rowpct
+|                                    hg | 1 - Grunnskole eller lavere |   2 - Videregående | 3 - Høyere utdanning |         9 - Ukjent | Total |
+|---------------------------------------+-----------------------------+--------------------+----------------------+--------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |                          25 |               8.75 |                   55 |              13.75 |   100 |
+| 2 - Sekundærflytting inn til Akershus |           5.384615384615385 | 24.615384615384617 |                   60 | 14.615384615384615 |   100 |
+| 3 - Sekundærflytting innad i Akershus |                           - |                 25 |     65.9090909090909 | 18.181818181818183 |   100 |
+|             4 - Ble boende i Akershus |          19.882415820416888 | 14.885088188134688 |    47.94227685729556 |  17.18332442544094 |   100 |
+|     5 - Ble boende i resten av landet |          19.167272930773965 | 16.318764340477923 |    51.73484806088757 | 12.725949969220437 |   100 |
+|                                 Total |          19.209963517423574 | 16.213360171090702 |    51.44546483834445 | 13.141275632154988 |   100 |
+
+
+
+## Arbeidsstatus november 2024 (før flyttingen), ukrainere
+tabulate hg arb if gruppe == '1', rowpct
+|                                    hg |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |         8 - Ukjent | 9 - Ikke registrert november 2024 | Total |
+|---------------------------------------+--------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+--------------------+-----------------------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |  45.90163934426229 |       29.508196721311474 |      24.59016393442623 |                  - |                    - |                                  - |  9.836065573770492 |                                 - |   100 |
+| 2 - Sekundærflytting inn til Akershus |  51.48514851485149 |        22.77227722772277 |     4.9504950495049505 |                  - |                    - |                  6.930693069306931 | 17.821782178217823 |                                 - |   100 |
+| 3 - Sekundærflytting innad i Akershus |  47.61904761904762 |       11.904761904761905 |                      - |                  - |                    - |                                  - |                  - |                                 - |   100 |
+|             4 - Ble boende i Akershus | 27.761194029850746 |        33.17164179104478 |      16.67910447761194 | 1.2313432835820894 |   1.3059701492537314 |                                 10 |  9.514925373134329 |               0.44776119402985076 |   100 |
+|     5 - Ble boende i resten av landet |  36.19769244015843 |       23.468228000688825 |      18.26760805923885 | 1.4981918374375753 |   0.6853797141381092 |                  8.775615636301016 | 10.614775271224385 |                0.4615119683141037 |   100 |
+|                                 Total |   35.5728252694911 |        24.26046628227626 |     18.112308849335673 | 1.4853346703434445 |   0.7144647781398847 |                   8.86813737778892 | 10.519553772875406 |               0.47630985209325644 |   100 |
+
+
+
+## Arbeidsstatus november 2024 (før flyttingen), andre flyktninger
+tabulate hg arb if gruppe == '2', rowpct
+|                                    hg |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |         8 - Ukjent | 9 - Ikke registrert november 2024 | Total |
+|---------------------------------------+--------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+--------------------+-----------------------------------+-------|
+|   1 - Sekundærflytting ut av Akershus |                  - |                        - |                      - | 41.666666666666664 |                    - |                                  - |                  - |                                 - |   100 |
+| 2 - Sekundærflytting inn til Akershus |  60.60606060606061 |       15.151515151515152 |     33.333333333333336 |                  - |                    - |                                  - |                  - |                                 - |   100 |
+| 3 - Sekundærflytting innad i Akershus |                100 |                        - |                      - |                  - |                    - |                                  - |                  - |                                 - |   100 |
+|             4 - Ble boende i Akershus | 24.349442379182157 |        49.07063197026022 |      7.713754646840148 | 1.6728624535315986 |   0.4646840148698885 |                  6.691449814126394 |  9.386617100371748 |                1.3940520446096654 |   100 |
+|     5 - Ble boende i resten av landet | 24.189935792145736 |        47.79752127818426 |       8.94430341944154 | 1.2692250261311036 |   0.3583694191428998 |                  7.824398984619979 |  7.704942511572346 |                1.8067791548454533 |   100 |
+|                                 Total |  24.26254629038437 |        47.82275571446814 |      8.862214276593027 | 1.3919039713957349 |  0.37032307495849826 |                  7.585238156046482 | 7.8278636189503255 |                 1.787766568765164 |   100 |
+
+
+
+## Andel med sosialhjelp i 2024 (året før flyttingen)
+Gj.snitt = andel som fikk økonomisk sosialhjelp. Frekvens = antall voksne i cellen.
+tabulate hg gruppe, summarize(sos2024) mean freq
+|                                    hg | Statistikk |      1 - Ukrainere | 2 - Andre flyktninger |              Total |
+|---------------------------------------+------------+--------------------+-----------------------+--------------------|
+|   1 - Sekundærflytting ut av Akershus |   Gj.snitt | 0.7538461538461538 |                  0.75 | 0.7530864197530864 |
+|   1 - Sekundærflytting ut av Akershus |   Frekvens |                 70 |                    11 |                 80 |
+| 2 - Sekundærflytting inn til Akershus |   Gj.snitt |               0.49 |                 0.625 | 0.5227272727272727 |
+| 2 - Sekundærflytting inn til Akershus |   Frekvens |                102 |                    29 |                130 |
+| 3 - Sekundærflytting innad i Akershus |   Gj.snitt |  0.631578947368421 |                     - |                0.6 |
+| 3 - Sekundærflytting innad i Akershus |   Frekvens |                 38 |                     6 |                 44 |
+|             4 - Ble boende i Akershus |   Gj.snitt | 0.6756352765321375 |    0.6685340802987861 | 0.6736055511075527 |
+|             4 - Ble boende i Akershus |   Frekvens |               2673 |                  1070 |               3742 |
+|     5 - Ble boende i resten av landet |   Gj.snitt | 0.5952881204147005 |    0.6089227096389137 |  0.597845249755142 |
+|     5 - Ble boende i resten av landet |   Frekvens |              29034 |                  6700 |              35738 |
+|                                 Total |   Gj.snitt | 0.6020619202807721 |    0.6172713336739908 | 0.6050578761952693 |
+|                                 Total |   Frekvens |              31910 |                  7828 |              39745 |
+
+
+
+## Andel med sosialhjelp i desember 2024 (før flyttingen)
+tabulate hg gruppe, summarize(sosdes2024) mean freq
+|                                    hg | Statistikk |       1 - Ukrainere | 2 - Andre flyktninger |               Total |
+|---------------------------------------+------------+---------------------+-----------------------+---------------------|
+|   1 - Sekundærflytting ut av Akershus |   Gj.snitt | 0.35384615384615387 |                  0.25 |  0.3333333333333333 |
+|   1 - Sekundærflytting ut av Akershus |   Frekvens |                  70 |                    11 |                  80 |
+| 2 - Sekundærflytting inn til Akershus |   Gj.snitt |                0.17 |               0.28125 | 0.19696969696969696 |
+| 2 - Sekundærflytting inn til Akershus |   Frekvens |                 102 |                    29 |                 130 |
+| 3 - Sekundærflytting innad i Akershus |   Gj.snitt | 0.18421052631578946 |                     - | 0.15555555555555556 |
+| 3 - Sekundærflytting innad i Akershus |   Frekvens |                  38 |                     6 |                  44 |
+|             4 - Ble boende i Akershus |   Gj.snitt | 0.35201793721973096 |   0.32866479925303455 | 0.34534294101948226 |
+|             4 - Ble boende i Akershus |   Frekvens |                2673 |                  1070 |                3742 |
+|     5 - Ble boende i resten av landet |   Gj.snitt | 0.29793683050322045 |    0.3119964189794091 |  0.3005736672729817 |
+|     5 - Ble boende i resten av landet |   Frekvens |               29034 |                  6700 |               35738 |
+|                                 Total |   Gj.snitt |  0.3020493858109802 |    0.3137455288707205 | 0.30435329642677406 |
+|                                 Total |   Frekvens |               31910 |                  7828 |               39745 |
+
+
+
+## Andel med sosialhjelp i desember 2025 (etter flyttingen)
+For flytterne er det kommunen de flyttet til som betaler nå.
+tabulate hg gruppe, summarize(sosdes2025) mean freq
+|                                    hg | Statistikk |        1 - Ukrainere | 2 - Andre flyktninger |               Total |
+|---------------------------------------+------------+----------------------+-----------------------+---------------------|
+|   1 - Sekundærflytting ut av Akershus |   Gj.snitt | 0.015384615384615385 |                0.3125 | 0.07407407407407407 |
+|   1 - Sekundærflytting ut av Akershus |   Frekvens |                   70 |                    11 |                  80 |
+| 2 - Sekundærflytting inn til Akershus |   Gj.snitt |                 0.06 |                0.0625 | 0.06060606060606061 |
+| 2 - Sekundærflytting inn til Akershus |   Frekvens |                  102 |                    29 |                 130 |
+| 3 - Sekundærflytting innad i Akershus |   Gj.snitt |  0.07894736842105263 |                     - | 0.06666666666666667 |
+| 3 - Sekundærflytting innad i Akershus |   Frekvens |                   38 |                     6 |                  44 |
+|             4 - Ble boende i Akershus |   Gj.snitt |   0.3508968609865471 |   0.33986928104575165 | 0.34774486255671205 |
+|             4 - Ble boende i Akershus |   Frekvens |                 2673 |                  1070 |                3742 |
+|     5 - Ble boende i resten av landet |   Gj.snitt |  0.28360830778768986 |   0.30125335720680396 | 0.28691758779907656 |
+|     5 - Ble boende i resten av landet |   Frekvens |                29034 |                  6700 |               35738 |
+|                                 Total |   Gj.snitt |   0.2877600902481825 |    0.3053142565150741 |  0.2912179164569703 |
+|                                 Total |   Frekvens |                31910 |                  7828 |               39745 |
+
+
+
+## Mottakere i desember 2025: beløp i måneden
+p50 = medianbeløp i kroner. Sum = samlet beløp i cellen, som er støylagt.
+tabulate hg gruppe if sosdes2025 == 1, summarize(bidrag_des2025) p50 sum freq
+|                                    hg | Statistikk |      1 - Ukrainere | 2 - Andre flyktninger |              Total |
+|---------------------------------------+------------+--------------------+-----------------------+--------------------|
+|   1 - Sekundærflytting ut av Akershus |   Frekvens |                  - |                     9 |                  5 |
+|   1 - Sekundærflytting ut av Akershus |        50% |                  - |                     - |                  - |
+|   1 - Sekundærflytting ut av Akershus |        Sum |                  - |                     - |                  - |
+| 2 - Sekundærflytting inn til Akershus |   Frekvens |                  5 |                     5 |                  5 |
+| 2 - Sekundærflytting inn til Akershus |        50% |                  - |                     - |                  - |
+| 2 - Sekundærflytting inn til Akershus |        Sum |                  - |                     - |                  - |
+| 3 - Sekundærflytting innad i Akershus |   Frekvens |                  5 |                     - |                  5 |
+| 3 - Sekundærflytting innad i Akershus |        50% |                  - |                     - |                  - |
+| 3 - Sekundærflytting innad i Akershus |        Sum |                  - |                     - |                  - |
+|             4 - Ble boende i Akershus |   Frekvens |                941 |                   359 |               1301 |
+|             4 - Ble boende i Akershus |        50% |           21153.96 |              19385.82 |            20814.6 |
+|             4 - Ble boende i Akershus |        Sum | 23100658.104366347 |     8405812.403846154 | 31525980.771297008 |
+|     5 - Ble boende i resten av landet |   Frekvens |               8233 |                  2023 |              10251 |
+|     5 - Ble boende i resten av landet |        50% | 15495.380000000001 |              14972.48 | 15412.720000000001 |
+|     5 - Ble boende i resten av landet |        Sum | 151251647.61076027 |     37563230.32887568 |  188722156.7567541 |
+|                                 Total |   Frekvens |               9181 |                  2390 |              11576 |
+|                                 Total |        50% | 15957.279999999999 |    15393.099999999999 |            15879.8 |
+|                                 Total |        Sum | 174438125.19056952 |              46073309 | 220606605.71882832 |
+
+
+
+// ---------------------------------------------------------------------
+// 4. Hvem er utenfor introregisteret? Personer som var 18–55 år ved ankomst.
+//    Viser hva de gjør, ikke hvorfor de ikke startet i programmet.
+// ---------------------------------------------------------------------
+clone-dataset flykt utenfor
+use utenfor
+keep if ankalder >= 18 & ankalder <= 55
+
+import fdb/ARBSTATUS_PERS_STATUS8 2024-11-16 as status2024
+import fdb/BEFOLKNING_STATUSKODE 2026-01-01 as stat2026
+
+generate s2 = substr(status2024,1,2)
+generate s4 = substr(status2024,1,4)
+generate arb = '8'
+replace arb = '1' if inlist(s2, '08', '16')
+replace arb = '3' if s2 == '24' | s2 == '32'
+replace arb = '2' if s4 == '3240'
+replace arb = '4' if s2 == '40'
+replace arb = '5' if inlist(s2, '48', '56')
+replace arb = '6' if s2 == '64'
+replace arb = '9' if sysmiss(status2024)
+define-labels arb2txt '1' 'Sysselsatt' '2' 'Introduksjonsprogram' '3' 'Ledig eller tiltak' '4' 'Utdanning' '5' 'Helse og pensjon' '6' 'Sosialhjelp, kontantstøtte mv.' '8' 'Ukjent' '9' 'Ikke registrert november 2024'
+assign-labels arb arb2txt
+
+## Ukrainere 18–55 år ved ankomst: arbeidsstatus november 2024, i og utenfor introregisteret
+Prosent per rad. «Ikke registrert» er blant annet personer som ikke var bosatt da. Personer utenfor
+registeret med status Introduksjonsprogram tyder på at de to kildene ikke dekker det samme.
+tabulate deltok arb if gruppe == '1', rowpct
+|                     deltok |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |         8 - Ukjent | 9 - Ikke registrert november 2024 | Total |
+|----------------------------+--------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+--------------------+-----------------------------------+-------|
+| 0 - Ikke i introregisteret |  8.398006698799117 |      0.23690874928518912 |     0.9476349971407565 |  2.965443999673229 |   0.0408463360836533 |                   4.83620619230455 | 25.308389837431584 |                57.331917327015766 |   100 |
+|      1 - I introregisteret |  30.32558839010452 |       21.209614758001855 |     15.246760408050731 | 1.3158884126626063 |   0.5789909015715468 |                  7.546933353384966 | 12.274105822492919 |                11.482066320775997 |   100 |
+|                      Total | 25.181235855931877 |       16.293966476161252 |     11.879099382455601 | 1.7107130528173067 |  0.46028153887461165 |                  6.908058762609796 | 15.327375244524568 |                22.243105366115607 |   100 |
+
+
+
+## Andre flyktninger 18–55 år ved ankomst: arbeidsstatus november 2024, i og utenfor introregisteret
+tabulate deltok arb if gruppe == '2', rowpct
+|                     deltok |     1 - Sysselsatt | 2 - Introduksjonsprogram | 3 - Ledig eller tiltak |      4 - Utdanning | 5 - Helse og pensjon | 6 - Sosialhjelp, kontantstøtte mv. |         8 - Ukjent | 9 - Ikke registrert november 2024 | Total |
+|----------------------------+--------------------+--------------------------+------------------------+--------------------+----------------------+------------------------------------+--------------------+-----------------------------------+-------|
+| 0 - Ikke i introregisteret |   11.1284046692607 |       0.7003891050583657 |      1.556420233463035 |  3.190661478599222 |                    - |                  6.848249027237354 |  23.11284046692607 |                 52.91828793774319 |   100 |
+|      1 - I introregisteret | 22.418478260869566 |        42.86684782608695 |      7.937047101449275 | 1.2228260869565217 |   0.3509963768115942 |                  6.453804347826087 |  8.990036231884059 |                 9.578804347826088 |   100 |
+|                      Total | 21.061999406704242 |        37.54573321467418 |     7.0602195194304365 |  1.562345495896371 |  0.32631266686443194 |                  6.486700286759616 | 10.827647582319786 |                15.059823988925146 |   100 |
+
+
+
+## Ukrainere 18–55 år ved ankomst: status 1.1.2026, i og utenfor introregisteret
+Prosent per rad. Viser hvor mange som har utvandret.
+tabulate deltok stat2026 if gruppe == '1', rowpct missing
+|                     deltok |        1 - Bosatt |      3 - Utvandret |             5 - Død | Total |
+|----------------------------+-------------------+--------------------+---------------------+-------|
+| 0 - Ikke i introregisteret | 76.48884895024916 |  23.07001062004738 | 0.37578629196961033 |   100 |
+|      1 - I introregisteret | 89.46537333634107 |  10.40429104945234 | 0.14788079304208337 |   100 |
+|                      Total | 86.40826972498178 | 13.378850063288711 | 0.19561965402170994 |   100 |
+
+
+
+## Andre flyktninger 18–55 år ved ankomst: status 1.1.2026, i og utenfor introregisteret
+tabulate deltok stat2026 if gruppe == '2', rowpct missing
+|                     deltok |        1 - Bosatt |      3 - Utvandret |             5 - Død | Total |
+|----------------------------+-------------------+--------------------+---------------------+-------|
+| 0 - Ikke i introregisteret | 87.39299610894942 | 11.906614785992218 |  0.4669260700389105 |   100 |
+|      1 - I introregisteret | 96.63722826086956 | 3.2269021739130435 | 0.12454710144927536 |   100 |
+|                      Total |  95.4217344012657 |  4.350835558192426 | 0.14832393948383268 |   100 |
+
+

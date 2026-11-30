@@ -1,0 +1,370 @@
+// =====================================================================
+// Ukrainske flyktninger (ankommet fra 24.2.2022): får de barn etter bosetting i Norge?
+// Og hvem er far – ukrainsk partner, norsk eller annen bakgrunn?
+//
+// Kvinnegrupper (alle kvinner som var bosatt i Norge 1.1. minst ett av årene 2023–2025):
+//   1 Ukrainsk flyktning, ankommet 2022 eller senere   (landbakgrunn 148, innvandrer, innvandringsgrunn FLU)
+//   2 Ukrainsk familiegjenforent, ankommet 2022 eller senere   (som 1, men innvandringsgrunn FAM)
+//   5 Ukrainsk innvandrer, kom før 24.2.2022
+//   3 Andre innvandrere
+//   4 Øvrige (ikke innvandrere)
+//
+// Mål:
+//   A. Fødsler per kvinne per år 2023–2025 (generelt og aldersspesifikt fruktbarhetstall),
+//      blant kvinner 15–49 år som var bosatt 1.1. samme år – hele landet og Akershus
+//   B. Andel ukrainske flyktningkvinner som har født etter ankomst, etter ankomstår og alder
+//   C. Fars bakgrunn for barn født etter mors ankomst (gruppe 1 og 2)
+//
+// Akershus omfatter også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+// Fødsler: barn født 2022-03 til og med 2025-12 (bosatte barn med registrert mor).
+// Alder = år-basert (år - fødselsår).
+// Laget 2026-11-03
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Fødsler mars 2022 – desember 2025
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202203 & faarmnd <= 202512
+// Pseudonymer: kan bare brukes i by() og merge ... on
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+import fdb/BEFOLKNING_FAR_FNR as fnr_far
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+generate fodmnr = fodeaar*12 + fodemnd
+
+// ---------------------------------------------------------------------
+// 2. Alle kvinner bosatt 1.1. minst ett av årene 2023–2025
+// ---------------------------------------------------------------------
+create-dataset kvinner
+import fdb/BEFOLKNING_KJOENN as kjonn, values("2")
+
+for aar in 2023 : 2026
+  let dato = $aar ++ "-01-01"
+  let var = bo ++ $aar
+  import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025)
+keep if bosatt == 1
+
+// Viken-numre 1.1.2023 -> Akershus-numre
+recode bo2023 ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('3029' = '3222') ('3027' = '3224') ('3026' = '3226') ('3034' = '3228') ('3032' = '3230') ('3031' = '3232') ('3054' = '3234') ('3053' = '3236') ('3036' = '3238') ('3035' = '3240') ('3037' = '3242')
+
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+  let bovar = bo ++ $aar
+  let akvar = ak ++ $aar
+  generate $akvar = '0'
+  replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+  replace $akvar = '9' if sysmiss($bovar)
+  assign-labels $akvar aktxt
+end
+
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as mor_faarmnd
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_INVKAT as invkat
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+
+textblock
+# Ukrainske kvinner som kom 2022 eller senere – fødsler etter bosetting i Norge
+Akershus omfatter også Gran, som overføres til fylket i 2028.
+
+Alle tall er støylagt av microdata (±5). «–» = ingen observasjoner (eller prikket). Gruppen
+«familiegjenforent» er svært liten (100–250 kvinner), så tallene for den er usikre.
+
+## Kontroll: innvandringsgrunn
+Antall ukrainske kvinner (innvandrere, alle aldre) med første oppholdsdato 24.2.2022 eller senere,
+bosatt minst ett av årene 2023–2025, etter innvandringsgrunn. Forventer nesten bare **Flukt** (FLU) og **Familie** (FAM).
+Andre grunner havner i gruppen «Ukrainsk innvandrer, kom før 24.2.2022» – sjekk at de er få.
+endblock
+tabulate inngrunn if landbak == '148' & invkat == 'B' & forstdato >= 20220224, missing
+
+generate gruppe = '4'
+replace gruppe = '3' if invkat == 'B'
+replace gruppe = '5' if invkat == 'B' & landbak == '148'
+replace gruppe = '1' if invkat == 'B' & landbak == '148' & forstdato >= 20220224 & inngrunn == 'FLU'
+replace gruppe = '2' if invkat == 'B' & landbak == '148' & forstdato >= 20220224 & inngrunn == 'FAM'
+define-labels gruppetxt '1' 'Ukrainsk flyktning, kom 2022+' '2' 'Ukrainsk familiegjenforent, kom 2022+' '3' 'Andre innvandrere' '4' 'Øvrige (ikke innvandrere)' '5' 'Ukrainsk innvandrer, kom før 24.2.2022'
+assign-labels gruppe gruppetxt
+// Ukrainere fra 2022+ med annen innvandringsgrunn (arbeid, utdanning ...) havner i gruppe 5 – se kontrolltabellen
+
+// Ankomstmåned (år*12 + måned) og alder ved ankomst
+generate ankaar = int(forstdato/10000)
+generate ankmnr = ankaar*12 + int(forstdato/100) - 100*ankaar
+generate alder_ank = ankaar - int(mor_faarmnd/100)
+
+// ---------------------------------------------------------------------
+// 3. Fødsler per kvinne: per år, og etter ankomst
+// ---------------------------------------------------------------------
+merge gruppe ankmnr into barn on fnr_mor
+use barn
+
+generate b2023 = 0
+generate b2024 = 0
+generate b2025 = 0
+replace b2023 = 1 if fodeaar == 2023
+replace b2024 = 1 if fodeaar == 2024
+replace b2025 = 1 if fodeaar == 2025
+
+// Født etter mors ankomst, og unnfanget i Norge (født minst 9 mnd etter ankomstmåned)
+generate etter_ank = 0
+replace etter_ank = 1 if fodmnr > ankmnr
+generate unnf_norge = 0
+replace unnf_norge = 1 if fodmnr >= ankmnr + 9
+
+clone-dataset barn barn_tmp
+use barn_tmp
+collapse (sum) b2023 b2024 b2025 etter_ank unnf_norge, by(fnr_mor)
+merge b2023 b2024 b2025 etter_ank unnf_norge into kvinner
+delete-dataset barn_tmp
+
+use kvinner
+replace b2023 = 0 if sysmiss(b2023)
+replace b2024 = 0 if sysmiss(b2024)
+replace b2025 = 0 if sysmiss(b2025)
+replace etter_ank = 0 if sysmiss(etter_ank)
+replace unnf_norge = 0 if sysmiss(unnf_norge)
+
+// ---------------------------------------------------------------------
+// A. Fruktbarhet 2023–2025: fødsler per kvinne 15–49 år bosatt 1.1. samme år
+//    Snitt av bÅÅÅÅ = fødsler per kvinne (x 1000 = generelt fruktbarhetstall).
+//    Aldersspesifikke rater x 5, summert over aldersgruppene ≈ samlet fruktbarhetstall (SFT).
+// ---------------------------------------------------------------------
+define-labels aldgrtxt '1' '15–19' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40–44' '7' '45–49'
+
+for aar in 2023 : 2025
+  let bovar = bo ++ $aar
+  let bvar = b ++ $aar
+  let akvar = ak ++ $aar
+  let evar = e ++ $aar
+  let avar = aldgr ++ $aar
+
+  generate $evar = 0
+  replace $evar = 1 if $aar - int(mor_faarmnd/100) >= 15 & $aar - int(mor_faarmnd/100) <= 49
+  replace $evar = 0 if sysmiss($bovar)
+
+  generate $avar = '1'
+  replace $avar = '2' if $aar - int(mor_faarmnd/100) >= 20
+  replace $avar = '3' if $aar - int(mor_faarmnd/100) >= 25
+  replace $avar = '4' if $aar - int(mor_faarmnd/100) >= 30
+  replace $avar = '5' if $aar - int(mor_faarmnd/100) >= 35
+  replace $avar = '6' if $aar - int(mor_faarmnd/100) >= 40
+  replace $avar = '7' if $aar - int(mor_faarmnd/100) >= 45
+  assign-labels $avar aldgrtxt
+end
+
+textblock
+## A. Fruktbarhet 2023–2025
+
+Grunnlag: kvinner 15–49 år som var bosatt i Norge 1.1. i året. Tallene i tabellene:
+
+- **Sum** = antall fødsler i året (til disse kvinnene)
+- **Gj.snitt** = fødsler per kvinne (x 1000 = generelt fruktbarhetstall)
+- **Frekvens** = antall **kvinner** (nevneren), *ikke* antall fødsler
+
+Aldersspesifikke tall: summer gjennomsnittene for de sju aldersgruppene og gang med 5. Da får du et
+anslag på **samlet fruktbarhetstall (SFT)**, dvs. antall barn per kvinne. Sammenlign gruppene på SFT,
+ikke på det generelle tallet, siden aldersfordelingen er svært ulik.
+endblock
+
+textblock
+### A1. Fødsler per kvinne 15–49 år i 2023, etter gruppe – hele landet
+endblock
+tabulate gruppe if e2023 == 1, summarize(b2023) sum mean freq
+
+textblock
+### A2. Fødsler per kvinne i 2023, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+endblock
+tabulate aldgr2023 gruppe if e2023 == 1, summarize(b2023) mean
+
+textblock
+### A3. Fødsler per kvinne 15–49 år i 2023, etter gruppe – Akershus og resten av landet
+endblock
+tabulate gruppe ak2023 if e2023 == 1, summarize(b2023) sum mean freq
+
+textblock
+### A4. Fødsler per kvinne 15–49 år i 2024, etter gruppe – hele landet
+endblock
+tabulate gruppe if e2024 == 1, summarize(b2024) sum mean freq
+
+textblock
+### A5. Fødsler per kvinne i 2024, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+endblock
+tabulate aldgr2024 gruppe if e2024 == 1, summarize(b2024) mean
+
+textblock
+### A6. Fødsler per kvinne 15–49 år i 2024, etter gruppe – Akershus og resten av landet
+endblock
+tabulate gruppe ak2024 if e2024 == 1, summarize(b2024) sum mean freq
+
+textblock
+### A7. Fødsler per kvinne 15–49 år i 2025, etter gruppe – hele landet
+endblock
+tabulate gruppe if e2025 == 1, summarize(b2025) sum mean freq
+
+textblock
+### A8. Fødsler per kvinne i 2025, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+endblock
+tabulate aldgr2025 gruppe if e2025 == 1, summarize(b2025) mean
+
+textblock
+### A9. Fødsler per kvinne 15–49 år i 2025, etter gruppe – Akershus og resten av landet
+endblock
+tabulate gruppe ak2025 if e2025 == 1, summarize(b2025) sum mean freq
+
+// ---------------------------------------------------------------------
+// B. Ukrainske kvinner kommet 2022+: andel som har født etter ankomst (t.o.m. 2025)
+// ---------------------------------------------------------------------
+generate fodt_etter = '0'
+replace fodt_etter = '1' if etter_ank >= 1
+generate fodt_unnf = '0'
+replace fodt_unnf = '1' if unnf_norge >= 1
+define-labels jatxt '0' 'Nei' '1' 'Ja'
+assign-labels fodt_etter jatxt
+assign-labels fodt_unnf jatxt
+
+generate alder_ank_gr = '1'
+replace alder_ank_gr = '2' if alder_ank >= 20
+replace alder_ank_gr = '3' if alder_ank >= 25
+replace alder_ank_gr = '4' if alder_ank >= 30
+replace alder_ank_gr = '5' if alder_ank >= 35
+replace alder_ank_gr = '6' if alder_ank >= 40
+define-labels alder_ank_txt '1' 'Under 20' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40–49'
+assign-labels alder_ank_gr alder_ank_txt
+
+textblock
+## B. Ukrainske kvinner som kom 2022 eller senere: har de født i Norge?
+
+Kvinner 15–49 år ved ankomst. Fødsler t.o.m. desember 2025. Radprosent: andel **Ja** = andel av
+kvinnene som har født minst ett barn. Kvinner som kom tidlig har vært lenger i Norge – sammenlign
+derfor innen samme ankomstår.
+
+- **Født etter ankomst**: barnet er født etter mors ankomstmåned (kan være unnfanget i Ukraina).
+- **Unnfanget i Norge**: barnet er født minst 9 måneder etter mors ankomstmåned.
+endblock
+
+textblock
+### B1. Andel kvinner som har født etter ankomst – flyktninger og familiegjenforente, alle ankomstår
+endblock
+tabulate gruppe fodt_etter if (gruppe == '1' | gruppe == '2') & alder_ank >= 15 & alder_ank <= 49, rowpct
+
+textblock
+### B2. Andel flyktningkvinner som har født et barn unnfanget i Norge, etter ankomstår
+Senere ankomstår har kortere tid i Norge – lavere andel er ventet.
+endblock
+tabulate ankaar fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49, rowpct
+
+textblock
+### B3. Flyktningkvinner som kom i 2022: andel med barn unnfanget i Norge, etter alder ved ankomst
+endblock
+tabulate alder_ank_gr fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49 & ankaar == 2022, rowpct
+
+textblock
+### B4. Flyktningkvinner som kom i 2022: andel med barn unnfanget i Norge – Akershus og resten av landet
+Bosted 1.1.2026. «Ikke bosatt» = har flyttet fra Norge (eller er død) før 1.1.2026.
+endblock
+tabulate ak2026 fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49 & ankaar == 2022, rowpct
+
+textblock
+### B5. Antall kvinner etter hvor mange barn de har født etter ankomst – flyktninger og familiegjenforente
+endblock
+tabulate etter_ank if (gruppe == '1' | gruppe == '2') & alder_ank >= 15 & alder_ank <= 49
+
+// Bosted året etter fødselsåret (for fødselstabellene under)
+merge ak2023 ak2024 ak2025 ak2026 into barn on fnr_mor
+
+// ---------------------------------------------------------------------
+// C. Fars bakgrunn – barn født etter mors ankomst, mor i gruppe 1 eller 2
+// ---------------------------------------------------------------------
+use barn
+keep if (gruppe == '1' | gruppe == '2') & etter_ank == 1
+
+create-dataset fedre
+import fdb/BEFOLKNING_LANDBAK3GEN as far_landbak
+import fdb/BEFOLKNING_INVKAT as far_invkat
+import fdb/BEFOLKNING_FORSTDATO as far_forstdato
+merge far_landbak far_invkat far_forstdato into barn on fnr_far
+delete-dataset fedre
+use barn
+
+generate far_kat = '4'
+replace far_kat = '3' if far_landbak == '000'
+replace far_kat = '2' if far_landbak == '148'
+replace far_kat = '1' if far_landbak == '148' & far_invkat == 'B' & far_forstdato >= 20220224
+replace far_kat = '9' if sysmiss(far_landbak)
+define-labels far_kattxt '1' 'Ukrainsk, kom også 2022+' '2' 'Ukrainsk bakgrunn, i Norge fra før' '3' 'Norsk bakgrunn' '4' 'Annen landbakgrunn' '9' 'Ingen registrert far'
+assign-labels far_kat far_kattxt
+
+// Mors bosted 1.1. året etter fødselen
+generate ak_fodsel = '9'
+replace ak_fodsel = ak2023 if fodeaar == 2022
+replace ak_fodsel = ak2024 if fodeaar == 2023
+replace ak_fodsel = ak2025 if fodeaar == 2024
+replace ak_fodsel = ak2026 if fodeaar == 2025
+assign-labels ak_fodsel aktxt
+
+textblock
+## C. Hvem er far?
+
+Barn født etter mors ankomst (mars 2022 – desember 2025), der mor er ukrainsk flyktning eller
+familiegjenforent som kom 2022 eller senere. Fars bakgrunn er hentet via barnets registrerte far.
+
+- **Ukrainsk, kom også 2022+**: far er ukrainsk innvandrer med første oppholdsdato 24.2.2022 eller senere.
+- **Ukrainsk bakgrunn, i Norge fra før**: ukrainsk landbakgrunn, men kom tidligere (eller er født i Norge).
+- **Ingen registrert far**: kan bl.a. være far som bor i Ukraina og ikke er registrert i Norge.
+endblock
+
+textblock
+### C1. Antall fødsler etter fars bakgrunn
+endblock
+tabulate far_kat, missing
+
+textblock
+### C2. Fødsler etter fars bakgrunn og mors gruppe (kolonneprosent)
+Familiegjenforente har trolig kommet til en partner som allerede bodde i Norge.
+endblock
+tabulate far_kat gruppe, missing colpct
+
+textblock
+### C3. Fødsler etter fars bakgrunn og barnets fødselsår (kolonneprosent)
+2022 = mars–desember.
+endblock
+tabulate far_kat fodeaar, missing colpct
+
+textblock
+### C4. Antall fødsler etter fars bakgrunn – bare barn unnfanget i Norge (født minst 9 mnd etter mors ankomst)
+endblock
+tabulate far_kat if unnf_norge == 1, missing
+
+textblock
+### C5. Fødsler etter fars bakgrunn – Akershus og resten av landet (kolonneprosent)
+Mors bosted 1.1. året etter fødselen. «Ikke bosatt» = mor hadde flyttet fra Norge før 1.1. året etter.
+endblock
+tabulate far_kat ak_fodsel, missing colpct
+// Annen landbakgrunn delt i grove regioner. Tabell på land for den lille gruppen
+// "annen landbakgrunn" ble stoppet av avsløringskontrollen (første kjøring 2026-11-03).
+clone-variables far_landbak -> far_lbn
+destring far_lbn
+generate far_region = '9'
+replace far_region = '1' if far_kat == '1' | far_kat == '2'
+replace far_region = '2' if far_kat == '3'
+replace far_region = '3' if far_kat == '4' & far_lbn >= 101 & far_lbn <= 162 & far_lbn != 143
+replace far_region = '4' if far_kat == '4' & (far_lbn < 101 | far_lbn > 162 | far_lbn == 143)
+define-labels far_regiontxt '1' 'Ukraina' '2' 'Norge' '3' 'Annet europeisk land' '4' 'Land utenfor Europa' '9' 'Ingen registrert far'
+assign-labels far_region far_regiontxt
+
+textblock
+### C6. Antall fødsler etter fars landbakgrunn i grove regioner
+«Annet europeisk land» = landkode 101–162 unntatt Ukraina og Tyrkia.
+endblock
+tabulate far_region, missing

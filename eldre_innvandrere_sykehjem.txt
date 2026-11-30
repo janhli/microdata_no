@@ -1,0 +1,330 @@
+// =====================================================================
+// Eldre innvandrere og institusjonsomsorg (sykehjem) – hele landet
+// (analyseideer.md, «Helse og eldre innvandrere», analyse H4)
+//
+// Problemstilling: Bor eldre innvandrere sjeldnere på institusjon (sykehjem) enn andre eldre med
+// samme alder og behov? Bor de i stedet oftere sammen med voksne barn? Hvordan varierer dette
+// med landbakgrunn og botid?
+//
+// Microdata.no har ingen helseregistre (IPLOS, KPR, NPR). Vi bruker derfor indirekte mål:
+//   - Institusjon: ikke i privathusholdning 31.12.2023 (INNTEKT_KODE_PRIVATHUSH1 = '0').
+//     For personer 67+ er dette i praksis beboere på sykehjem og andre helseinstitusjoner.
+//   - Institusjon (bred, v2): i tillegg privathusholdning med adresse i sykehjemsbygg
+//     (bygningstype 721/722/729).
+//   - Bo- og servicesenter / bofellesskap: bygningstype 151/159.
+//   - Familieomsorg: bor med voksne barn eller i flerfamiliehusholdning.
+//   - Behov: alder, kjønn, sivilstand, og om personen døde i løpet av 2024–2025
+//     («siste leveår»). Dette er et grovt mål på skrøpelighet.
+//
+// Populasjon: bosatte 1.1.2024 som var 67 år eller eldre (alder ved utgangen av 2023).
+// Geografi:   hele landet. Fylke er tatt med for en eventuell oppfølging på fylkesnivå.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN,
+//   BEFOLKNING_INVKAT, BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_INNGRUNN1,
+//   BEFOLKNING_DOEDS_DATO, SIVSTANDFDT_SIVSTAND, INNTEKT_KODE_PRIVATHUSH1,
+//   BEFOLKNING_REGSTAT_HUSHTYP, BOFORHOLD_BYGNINGSTYPE
+//
+// Laget 2026-11-30. v2 samme dag: bred institusjonsdefinisjon, uten innvandrere som kom 2022+,
+// andeler som radprosent. Resultat v1: skript/resultat/res_eldre_innvandrere_sykehjem.txt
+// v3 samme dag: treveistabeller snudd (i v2 viste de aldersfordeling innen Ja/Nei, ikke andel Ja),
+// og sivilstand 'ukjent' tatt ut av regresjonene (nesten tom kategori ga OR 0 og 35 iterasjoner).
+// Resultat v2: skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Populasjon: bosatte 1.1.2024, 67 år og eldre
+// ---------------------------------------------------------------------
+create-dataset eldre
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2024-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+// Alder ved utgangen av 2023 (som Statistikkbanken for 1.1.2024)
+generate alder = 2024 - 1 - int(faarmnd/100)
+keep if alder >= 67
+
+generate fylke = substr(kommune, 1, 2)
+
+// ---------------------------------------------------------------------
+// 2. Kjennetegn
+// ---------------------------------------------------------------------
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INNGRUNN1
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_DOEDS_DATO
+import fdb/BEFOLKNING_DOEDS_DATO as dodsdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SIVSTANDFDT_SIVSTAND
+import fdb/SIVSTANDFDT_SIVSTAND 2024-01-01 as sivst
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_KODE_PRIVATHUSH1
+import fdb/INNTEKT_KODE_PRIVATHUSH1 2023-12-31 as privhush
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_REGSTAT_HUSHTYP
+import fdb/BEFOLKNING_REGSTAT_HUSHTYP 2024-01-01 as hushtyp
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BOFORHOLD_BYGNINGSTYPE
+import fdb/BOFORHOLD_BYGNINGSTYPE 2024-01-01 as bygtype
+
+// ---------------------------------------------------------------------
+// 3. Avledede variabler
+// ---------------------------------------------------------------------
+
+// Aldersgrupper (numerisk, så de kan brukes med i. i logit)
+generate aldgr = 5
+replace aldgr = 1 if alder < 75
+replace aldgr = 2 if alder >= 75 & alder < 80
+replace aldgr = 3 if alder >= 80 & alder < 85
+replace aldgr = 4 if alder >= 85 & alder < 90
+define-labels aldgrtxt 1 '67–74 år' 2 '75–79 år' 3 '80–84 år' 4 '85–89 år' 5 '90 år og over'
+assign-labels aldgr aldgrtxt
+
+generate alder80 = 0
+replace alder80 = 1 if alder >= 80
+define-labels alder80txt 0 '67–79 år' 1 '80 år og over'
+assign-labels alder80 alder80txt
+
+// Landgruppe for innvandrere. Grovere enn snutten landbakgrunn_region.txt fordi eldre
+// innvandrere er en liten gruppe: Norden skilles ut, og Øst-Europa skilles fra Vest-Europa.
+// Rekkefølgen i recode betyr noe: Norden og Øst-Europa må komme før det brede Europa-intervallet.
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+assign-labels lgr lgrtxt
+
+// Kvinne (0/1), numerisk til regresjonen
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+define-labels kvinnetxt 0 'Mann' 1 'Kvinne'
+assign-labels kvinne kvinnetxt
+
+// Innvandrer (0/1), til regresjonen
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+
+// Botid (år siden første opphold) for innvandrere
+generate ankaar = int(forstdato/10000)
+generate botid = 2024 - ankaar
+// Alle innvandrere settes først til ukjent, så manglende botid ikke havner i en annen gruppe
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 10
+replace botgr = 2 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 3 if invkat == 'B' & botid >= 20 & botid < 30
+replace botgr = 4 if invkat == 'B' & botid >= 30
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 10 år' 2 '10–19 år' 3 '20–29 år' 4 '30 år og mer' 9 'Ukjent'
+assign-labels botgr botgrtxt
+
+// v2: Innvandrere som kom i 2022 eller 2023 (mest flyktninger fra Ukraina) bor ofte i asylmottak
+// eller annen felles innkvartering. De regnes da som «ikke privathusholdning», altså som
+// institusjon, uten å bo på sykehjem. Første kjøring ga 3–6 % «institusjon» blant østeuropeere
+// 67–74 år og blant dem med under 10 års botid. De tas derfor ut av hovedanalysen (se tabell 0b).
+generate nyank = 0
+replace nyank = 1 if invkat == 'B' & ankaar >= 2022
+define-labels nyanktxt 0 'Øvrige' 1 'Innvandret 2022–2023'
+assign-labels nyank nyanktxt
+
+// Innvandringsgrunn (registrert fra 1990, så de fleste eldre innvandrere har 'Ukjent')
+generate grunn = 'ikke innv.'
+replace grunn = 'UKJ' if invkat == 'B'
+replace grunn = inngrunn if invkat == 'B' & inlist(inngrunn, 'ARB', 'FAM', 'FLU', 'UTD', 'ANN')
+
+// Sivilstand 1.1.2024
+generate sivgr = 9
+replace sivgr = 1 if inlist(sivst, '2', '6')
+replace sivgr = 2 if inlist(sivst, '3', '9')
+replace sivgr = 3 if inlist(sivst, '4', '5', '7', '8')
+replace sivgr = 4 if sivst == '1'
+define-labels sivgrtxt 1 'Gift/partner' 2 'Enke/enkemann' 3 'Skilt/separert' 4 'Ugift' 9 'Ukjent'
+assign-labels sivgr sivgrtxt
+
+// Døde i løpet av 2024 eller 2025 («siste leveår»), et grovt mål på skrøpelighet.
+// Manglende dødsdato settes til 0 først, fordi sammenligninger med sysmiss ikke er dokumentert.
+generate dd = dodsdato
+replace dd = 0 if sysmiss(dodsdato)
+generate dod2 = 0
+replace dod2 = 1 if dd >= 20240101 & dd < 20260101
+define-labels dod2txt 0 'Levde 1.1.2026' 1 'Døde 2024–2025'
+assign-labels dod2 dod2txt
+
+// Institusjon, smal definisjon (0/1): ikke i privathusholdning 31.12.2023
+generate inst = 0
+replace inst = 1 if privhush == '0'
+
+// v2: Første kjøring ga bare 3,5 % på institusjon blant 80+. Det er altfor lavt sammenlignet med
+// SSBs tall for sykehjem. Mange sykehjemsbeboere er registrert som privathusholdning med adresse i et
+// sykehjemsbygg (bygningstype 721/722/729). Den brede definisjonen tar dem med.
+generate shbygg = 0
+replace shbygg = 1 if inst == 0 & inlist(bygtype, '721', '722', '729')
+generate instb = 0
+replace instb = 1 if inst == 1 | shbygg == 1
+define-labels jatxt 0 'Nei' 1 'Ja'
+assign-labels inst jatxt
+assign-labels instb jatxt
+
+// Boform 1.1.2024, i prioritert rekkefølge (den siste replace vinner)
+generate hh = substr(hushtyp, 1, 3)
+generate boform = 9
+replace boform = 5 if inlist(hh, '1.2', '1.3', '1.4', '1.5', '1.6')
+replace boform = 4 if hh == '1.1'
+replace boform = 3 if hh == '1.7' | substr(hushtyp, 1, 1) == '2'
+replace boform = 2 if inlist(bygtype, '151', '159')
+replace boform = 1 if shbygg == 1
+replace boform = 0 if inst == 1
+define-labels boformtxt 0 'Institusjon (ikke privathush.)' 1 'Privat adresse i sykehjemsbygg' 2 'Bo- og servicesenter, bofellesskap' 3 'Med voksne barn / flerfamilie' 4 'Aleneboende' 5 'Med partner (uten barn) o.a.' 9 'Ukjent'
+assign-labels boform boformtxt
+
+// Bor med voksne barn (0/1)
+generate medbarn = 0
+replace medbarn = 1 if boform == 3
+assign-labels medbarn jatxt
+
+// ---------------------------------------------------------------------
+// 4. Tabeller
+// Andeler vises som radprosent av 0/1-variabler, ikke som gjennomsnitt med summarize().
+// 0/1-variabler winsoriseres per undergruppe (versjon 60), så andeler under 1 % blir 0 med summarize().
+// ---------------------------------------------------------------------
+
+textblock
+# Eldre innvandrere og institusjonsomsorg, hele landet 1.1.2024 (versjon 3)
+
+Bosatte 67 år og over 1.1.2024 (alder ved utgangen av 2023). Microdata.no har ingen data om
+sykehjem eller hjemmetjenester, så institusjonsomsorg måles indirekte:
+
+- **Institusjon (smal):** ikke i privathusholdning 31.12.2023.
+- **Institusjon (bred):** som over, *eller* registrert i en privathusholdning med adresse i et
+  sykehjemsbygg (bygningstype 721/722/729). Dette er hovedmålet.
+
+Tallene er støylagt av microdata.no, så små celler kan avvike og prosenter summere til litt mer
+eller mindre enn 100.
+
+## 0a. Kontroll: boform etter aldersgruppe, alle 67+ (radprosent)
+Kolonne 0 + 1 er den brede institusjonsdefinisjonen. Sammenlign andelen 80+ med SSBs statistikk
+over langtidsbeboere på sykehjem. Blir den fortsatt mye lavere, er mange sykehjemsbeboere
+registrert med hjemmeadresse, og målet fanger bare en del av dem.
+endblock
+tabulate aldgr boform, rowpct
+
+textblock
+## 0b. Kontroll: antall med institusjon (bred) etter aldersgruppe
+endblock
+tabulate aldgr instb
+
+textblock
+## 0c. Innvandrere som kom i 2022–2023: boform (radprosent)
+Mange bor i mottak eller annen felles innkvartering, og regnes da som «ikke privathusholdning».
+Er andelen i kolonne 0 høy, bekrefter det at de må holdes utenfor. Resten av analysen gjelder bare
+personer som bodde i Norge før 2022.
+endblock
+tabulate nyank boform, rowpct
+tabulate lgr nyank
+
+keep if nyank == 0
+
+textblock
+## 1. Eldre etter landgruppe og alder, uten dem som kom i 2022–2023 (antall)
+Hvor mange eldre innvandrere er det, og hvor gamle er de? Antallet i alderen 67–74 år viser hvor
+mange som kommer inn i de eldste aldersgruppene de neste ti–femten årene.
+endblock
+tabulate lgr aldgr, missing
+
+textblock
+## 2. Boform etter landgruppe, 67–79 år (radprosent)
+endblock
+tabulate lgr boform if alder80 == 0, rowpct
+
+textblock
+## 3. Boform etter landgruppe, 80 år og over (radprosent)
+Hovedtabellen. Sammenlign institusjon (kolonne 0 + 1) med andelen som bor med voksne barn
+(kolonne 3). Husk at innvandrere 80+ i snitt er yngre enn andre 80+ (se tabell 4).
+endblock
+tabulate lgr boform if alder80 == 1, rowpct
+
+textblock
+## 4. Institusjon (bred) etter landgruppe og aldersgruppe, 75 år og over (radprosent)
+Les kolonnen «Ja»: andel på institusjon i hver kombinasjon av landgruppe og alder.
+endblock
+tabulate lgr instb aldgr if alder >= 75, rowpct
+
+textblock
+## 5. Bor med voksne barn / flerfamilie etter landgruppe og aldersgruppe (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate lgr medbarn aldgr, rowpct
+
+textblock
+## 6. Siste leveår: boform blant 75+ som døde i 2024 eller 2025 (radprosent)
+Personer i sine siste leveår har stort omsorgsbehov uansett bakgrunn. Hvis innvandrere i denne
+gruppen sjeldnere er på institusjon, tyder det på at forskjellen ikke bare skyldes bedre helse.
+endblock
+tabulate lgr boform if dod2 == 1 & alder >= 75, rowpct
+
+textblock
+## 7. Institusjon (bred) etter landgruppe og sivilstand, 80 år og over (radprosent)
+Les kolonnen «Ja». Gifte bor sjeldnere på institusjon. Tabellen viser om forskjellen mellom
+gruppene skyldes at flere innvandrere fortsatt har ektefelle.
+endblock
+tabulate lgr instb sivgr if alder80 == 1, rowpct
+
+textblock
+## 8. Institusjon (bred) etter landgruppe og kjønn, 80 år og over (radprosent)
+endblock
+tabulate lgr instb kvinne if alder80 == 1, rowpct
+
+textblock
+## 9. Innvandrere 67+ (kom før 2022): boform etter botid (radprosent)
+Botid er år siden første opphold i Norge. Eldre med kort botid har ofte kommet som foreldre til
+voksne barn (familieinnvandring).
+endblock
+tabulate botgr boform if innv == 1, rowpct
+
+textblock
+## 10. Innvandrere 75+ (kom før 2022): institusjon (bred) etter botid og aldersgruppe (radprosent)
+endblock
+tabulate botgr instb aldgr if innv == 1 & alder >= 75, rowpct
+
+textblock
+## 11. Innvandrere 67+ (kom før 2022): boform etter innvandringsgrunn (radprosent)
+Innvandringsgrunn registreres bare for dem som kom fra 1990. De som kom tidligere, står som UKJ.
+endblock
+tabulate grunn boform if innv == 1, rowpct
+
+// ---------------------------------------------------------------------
+// 5. Regresjon: sannsynlighet for institusjon (bred), 75 år og over
+// ---------------------------------------------------------------------
+
+textblock
+## 12. Logistisk regresjon: institusjon (bred), 75 år og over (oddsratio)
+Hver landgruppe sammenlignes med ikke-innvandrere som har samme aldersgruppe, kjønn og sivilstand,
+og som også døde (eller levde videre) i 2024–2025. En oddsratio under 1 betyr lavere sannsynlighet
+for å bo på institusjon enn ikke-innvandrere med de samme kjennetegnene.
+endblock
+logit instb i.lgr i.aldgr kvinne i.sivgr dod2 if alder >= 75 & sivgr != 9, or
+
+textblock
+## 13. Samme modell, gjennomsnittlige marginaleffekter
+Tallene er forskjeller i *andel* (0,01 = 1 prosentpoeng) sammenlignet med ikke-innvandrere, når
+de andre kjennetegnene holdes like.
+endblock
+logit instb i.lgr i.aldgr kvinne i.sivgr dod2 if alder >= 75 & sivgr != 9, mfx(dydx)
+
+textblock
+## 14. Robusthet: samme modell med smal definisjon (bare ikke-privathusholdning)
+endblock
+logit inst i.lgr i.aldgr kvinne i.sivgr dod2 if alder >= 75 & sivgr != 9, or
+
+textblock
+## 15. Bare innvandrere 75+ (kom før 2022): betyr botid noe? (oddsratio)
+Referanse: botid under 10 år. Landgruppe, alder, kjønn, sivilstand og død i 2024–2025 er holdt like.
+endblock
+logit instb i.botgr i.lgr i.aldgr kvinne i.sivgr dod2 if alder >= 75 & innv == 1 & botgr != 9 & sivgr != 9, or

@@ -1,0 +1,662 @@
+// =====================================================================
+// Ukrainske flyktninger (ankommet fra 24.2.2022): får de barn etter bosetting i Norge?
+// Og hvem er far – ukrainsk partner, norsk eller annen bakgrunn?
+//
+// Kvinnegrupper (alle kvinner som var bosatt i Norge 1.1. minst ett av årene 2023–2025):
+//   1 Ukrainsk flyktning, ankommet 2022 eller senere   (landbakgrunn 148, innvandrer, innvandringsgrunn FLU)
+//   2 Ukrainsk familiegjenforent, ankommet 2022 eller senere   (som 1, men innvandringsgrunn FAM)
+//   5 Ukrainsk innvandrer, kom før 24.2.2022
+//   3 Andre innvandrere
+//   4 Øvrige (ikke innvandrere)
+//
+// Mål:
+//   A. Fødsler per kvinne per år 2023–2025 (generelt og aldersspesifikt fruktbarhetstall),
+//      blant kvinner 15–49 år som var bosatt 1.1. samme år – hele landet og Akershus
+//   B. Andel ukrainske flyktningkvinner som har født etter ankomst, etter ankomstår og alder
+//   C. Fars bakgrunn for barn født etter mors ankomst (gruppe 1 og 2)
+//
+// Akershus omfatter også Gran (3446), som overføres fra Innlandet til Akershus i 2028.
+// Fødsler: barn født 2022-03 til og med 2025-12 (bosatte barn med registrert mor).
+// Alder = år-basert (år - fødselsår).
+// Laget 2026-11-03
+// =====================================================================
+
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Fødsler mars 2022 – desember 2025
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202203 & faarmnd <= 202512
+// Pseudonymer: kan bare brukes i by() og merge ... on
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+import fdb/BEFOLKNING_FAR_FNR as fnr_far
+
+generate fodeaar = int(faarmnd/100)
+generate fodemnd = faarmnd - 100*int(faarmnd/100)
+generate fodmnr = fodeaar*12 + fodemnd
+
+// ---------------------------------------------------------------------
+// 2. Alle kvinner bosatt 1.1. minst ett av årene 2023–2025
+// ---------------------------------------------------------------------
+create-dataset kvinner
+import fdb/BEFOLKNING_KJOENN as kjonn, values("2")
+
+for aar in 2023 : 2026
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+let dato = $aar ++ "-01-01"
+let var = bo ++ $aar
+import fdb/BEFOLKNING_KOMMNR_FORMELL $dato as $var
+end
+
+generate bosatt = 1
+replace bosatt = 0 if sysmiss(bo2023) & sysmiss(bo2024) & sysmiss(bo2025)
+keep if bosatt == 1
+
+// Viken-numre 1.1.2023 -> Akershus-numre
+recode bo2023 ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('3029//...
+
+define-labels aktxt '0' 'Resten av landet' '1' 'Akershus' '9' 'Ikke bosatt'
+for aar in 2023 : 2026
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+let bovar = bo ++ $aar
+let akvar = ak ++ $aar
+generate $akvar = '0'
+replace $akvar = '1' if substr($bovar,1,2) == '32' | $bovar == '3446'
+replace $akvar = '9' if sysmiss($bovar)
+assign-labels $akvar aktxt
+end
+
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as mor_faarmnd
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/BEFOLKNING_INVKAT as invkat
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+
+# Ukrainske kvinner som kom 2022 eller senere – fødsler etter bosetting i Norge
+Akershus omfatter også Gran, som overføres til fylket i 2028.
+
+Alle tall er støylagt av microdata (±5). «–» = ingen observasjoner (eller prikket). Gruppen
+«familiegjenforent» er svært liten (100–250 kvinner), så tallene for den er usikre.
+
+## Kontroll: innvandringsgrunn
+Antall ukrainske kvinner (innvandrere, alle aldre) med første oppholdsdato 24.2.2022 eller senere,
+bosatt minst ett av årene 2023–2025, etter innvandringsgrunn. Forventer nesten bare **Flukt** (FLU) og **Familie** (FAM).
+Andre grunner havner i gruppen «Ukrainsk innvandrer, kom før 24.2.2022» – sjekk at de er få.
+tabulate inngrunn if landbak == '148' & invkat == 'B' & forstdato >= 20220224, missing
+|        inngrunn |       |
+|-----------------+-------|
+|    ARB - Arbeid |   386 |
+|   FAM - Familie |   358 |
+|     FLU - Flukt | 44228 |
+|         SYSMISS |     7 |
+|    UKJ - Ukjent |    26 |
+| UTD - Utdanning |   132 |
+|           Total | 45140 |
+
+
+
+generate gruppe = '4'
+replace gruppe = '3' if invkat == 'B'
+replace gruppe = '5' if invkat == 'B' & landbak == '148'
+replace gruppe = '1' if invkat == 'B' & landbak == '148' & forstdato >= 20220224 & inngrunn == 'FLU'
+replace gruppe = '2' if invkat == 'B' & landbak == '148' & forstdato >= 20220224 & inngrunn == 'FAM'
+define-labels gruppetxt '1' 'Ukrainsk flyktning, kom 2022+' '2' 'Ukrainsk familiegjenforent, kom 2022+' '3' 'Andre innvandrere' '4' 'Øvrige (ikke innvandrere)' '5' 'Ukrainsk innvandrer, kom før 24.2.2022'
+assign-labels gruppe gruppetxt
+// Ukrainere fra 2022+ med annen innvandringsgrunn (arbeid, utdanning ...) havner i gruppe 5 – se kontrolltabellen
+
+// Ankomstmåned (år*12 + måned) og alder ved ankomst
+generate ankaar = int(forstdato/10000)
+generate ankmnr = ankaar*12 + int(forstdato/100) - 100*ankaar
+generate alder_ank = ankaar - int(mor_faarmnd/100)
+
+// ---------------------------------------------------------------------
+// 3. Fødsler per kvinne: per år, og etter ankomst
+// ---------------------------------------------------------------------
+merge gruppe ankmnr into barn on fnr_mor
+use barn
+
+generate b2023 = 0
+generate b2024 = 0
+generate b2025 = 0
+replace b2023 = 1 if fodeaar == 2023
+replace b2024 = 1 if fodeaar == 2024
+replace b2025 = 1 if fodeaar == 2025
+
+// Født etter mors ankomst, og unnfanget i Norge (født minst 9 mnd etter ankomstmåned)
+generate etter_ank = 0
+replace etter_ank = 1 if fodmnr > ankmnr
+generate unnf_norge = 0
+replace unnf_norge = 1 if fodmnr >= ankmnr + 9
+
+clone-dataset barn barn_tmp
+use barn_tmp
+collapse (sum) b2023 b2024 b2025 etter_ank unnf_norge, by(fnr_mor)
+merge b2023 b2024 b2025 etter_ank unnf_norge into kvinner
+delete-dataset barn_tmp
+
+use kvinner
+replace b2023 = 0 if sysmiss(b2023)
+replace b2024 = 0 if sysmiss(b2024)
+replace b2025 = 0 if sysmiss(b2025)
+replace etter_ank = 0 if sysmiss(etter_ank)
+replace unnf_norge = 0 if sysmiss(unnf_norge)
+
+// ---------------------------------------------------------------------
+// A. Fruktbarhet 2023–2025: fødsler per kvinne 15–49 år bosatt 1.1. samme år
+//    Snitt av bÅÅÅÅ = fødsler per kvinne (x 1000 = generelt fruktbarhetstall).
+//    Aldersspesifikke rater x 5, summert over aldersgruppene ≈ samlet fruktbarhetstall (SFT).
+// ---------------------------------------------------------------------
+define-labels aldgrtxt '1' '15–19' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40–44' '7' '45–49'
+
+for aar in 2023 : 2025
+let bovar = bo ++ $aar
+let bvar = b ++ $aar
+let akvar = ak ++ $aar
+let evar = e ++ $aar
+let avar = aldgr ++ $aar
+
+generate $evar = 0
+replace $evar = 1 if $aar - int(mor_faarmnd/100) >= 15 & $aar - int(mor_faarmnd/100) <= 49
+replace $evar = 0 if sysmiss($bovar)
+
+generate $avar = '1'
+replace $avar = '2' if $aar - int(mor_faarmnd/100) >= 20
+replace $avar = '3' if $aar - int(mor_faarmnd/100) >= 25
+replace $avar = '4' if $aar - int(mor_faarmnd/100) >= 30
+replace $avar = '5' if $aar - int(mor_faarmnd/100) >= 35
+replace $avar = '6' if $aar - int(mor_faarmnd/100) >= 40
+replace $avar = '7' if $aar - int(mor_faarmnd/100) >= 45
+assign-labels $avar aldgrtxt
+let bovar = bo ++ $aar
+let bvar = b ++ $aar
+let akvar = ak ++ $aar
+let evar = e ++ $aar
+let avar = aldgr ++ $aar
+generate $evar = 0
+replace $evar = 1 if $aar - int(mor_faarmnd/100) >= 15 & $aar - int(mor_faarmnd/100) <= 49
+replace $evar = 0 if sysmiss($bovar)
+generate $avar = '1'
+replace $avar = '2' if $aar - int(mor_faarmnd/100) >= 20
+replace $avar = '3' if $aar - int(mor_faarmnd/100) >= 25
+replace $avar = '4' if $aar - int(mor_faarmnd/100) >= 30
+replace $avar = '5' if $aar - int(mor_faarmnd/100) >= 35
+replace $avar = '6' if $aar - int(mor_faarmnd/100) >= 40
+replace $avar = '7' if $aar - int(mor_faarmnd/100) >= 45
+assign-labels $avar aldgrtxt
+let bovar = bo ++ $aar
+let bvar = b ++ $aar
+let akvar = ak ++ $aar
+let evar = e ++ $aar
+let avar = aldgr ++ $aar
+generate $evar = 0
+replace $evar = 1 if $aar - int(mor_faarmnd/100) >= 15 & $aar - int(mor_faarmnd/100) <= 49
+replace $evar = 0 if sysmiss($bovar)
+generate $avar = '1'
+replace $avar = '2' if $aar - int(mor_faarmnd/100) >= 20
+replace $avar = '3' if $aar - int(mor_faarmnd/100) >= 25
+replace $avar = '4' if $aar - int(mor_faarmnd/100) >= 30
+replace $avar = '5' if $aar - int(mor_faarmnd/100) >= 35
+replace $avar = '6' if $aar - int(mor_faarmnd/100) >= 40
+replace $avar = '7' if $aar - int(mor_faarmnd/100) >= 45
+assign-labels $avar aldgrtxt
+end
+
+## A. Fruktbarhet 2023–2025
+
+Grunnlag: kvinner 15–49 år som var bosatt i Norge 1.1. i året. Tallene i tabellene:
+
+- **Sum** = antall fødsler i året (til disse kvinnene)
+- **Gj.snitt** = fødsler per kvinne (x 1000 = generelt fruktbarhetstall)
+- **Frekvens** = antall **kvinner** (nevneren), *ikke* antall fødsler
+
+Aldersspesifikke tall: summer gjennomsnittene for de sju aldersgruppene og gang med 5. Da får du et
+anslag på **samlet fruktbarhetstall (SFT)**, dvs. antall barn per kvinne. Sammenlign gruppene på SFT,
+ikke på det generelle tallet, siden aldersfordelingen er svært ulik.
+
+### A1. Fødsler per kvinne 15–49 år i 2023, etter gruppe – hele landet
+tabulate gruppe if e2023 == 1, summarize(b2023) sum mean freq
+|                                     gruppe | Statistikk |                Total |
+|--------------------------------------------+------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt | 0.021693555737854343 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                10971 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |                  238 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt |  0.07142857142857142 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                  123 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |    8.785714285714285 |
+|                      3 - Andre innvandrere |   Gj.snitt |  0.04674875458219758 |
+|                      3 - Andre innvandrere |   Frekvens |               265978 |
+|                      3 - Andre innvandrere |        Sum |   12434.140246263747 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04053566429546904 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               939464 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |   38081.797321678525 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |  0.04331450094161959 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3719 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   161.08662900188324 |
+|                                      Total |   Gj.snitt | 0.041732158281281496 |
+|                                      Total |   Frekvens |              1220262 |
+|                                      Total |        Sum |    50924.16692863312 |
+
+
+
+### A2. Fødsler per kvinne i 2023, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+tabulate aldgr2023 gruppe if e2023 == 1, summarize(b2023) mean
+| aldgr2023 | 1 - Ukrainsk flyktning, kom 2022+ | 2 - Ukrainsk familiegjenforent, kom 2022+ | 3 - Andre innvandrere | 4 - Øvrige (ikke innvandrere) | 5 - Ukrainsk innvandrer, kom før 24.2.2022 |                Total |
+|-----------+-----------------------------------+-------------------------------------------+-----------------------+-------------------------------+--------------------------------------------+----------------------|
+| 1 - 15–19 |              0.003604902667627974 |                                         0 | 0.0022462360369111217 |         0.0007208837186291902 |                                          0 | 0.000903127077505864 |
+| 2 - 20–24 |              0.019230769230769232 |                                         - |   0.03029217622678197 |          0.015933559790431227 |                       0.008928571428571428 | 0.017703430039570166 |
+| 3 - 25–29 |               0.05612648221343874 |                       0.17391304347826086 |   0.08007259065872839 |           0.07276183528454486 |                        0.06196581196581197 |  0.07393328249661404 |
+| 4 - 30–34 |               0.03832335329341317 |                       0.10344827586206896 |   0.09907784223742315 |           0.11363938416771008 |                        0.09451219512195122 |  0.10940306612640462 |
+| 5 - 35–39 |               0.02688919796012981 |                       0.07692307692307693 |   0.06479647375840962 |           0.06019992359607793 |                       0.059665871121718374 |  0.06120537502842355 |
+| 6 - 40–44 |               0.00837257980115123 |                                         0 |  0.018714448236632538 |          0.012149329951102284 |                        0.02102803738317757 | 0.014124583732493956 |
+| 7 - 45–49 |                                 0 |                                         0 | 0.0021799990821056497 |         0.0009920944911414554 |                                          0 | 0.001279310324956348 |
+|     Total |              0.021693555737854343 |                       0.07142857142857142 |   0.04674875458219758 |           0.04053566429546904 |                        0.04331450094161959 | 0.041732158281281496 |
+
+
+
+### A3. Fødsler per kvinne 15–49 år i 2023, etter gruppe – Akershus og resten av landet
+tabulate gruppe ak2023 if e2023 == 1, summarize(b2023) sum mean freq
+|                                     gruppe | Statistikk | 0 - Resten av landet |         1 - Akershus |                Total |
+|--------------------------------------------+------------+----------------------+----------------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt |  0.02197255915689004 | 0.018619934282584884 | 0.021693555737854343 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                10056 |                  913 |                10971 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |    220.9560548816862 |                   17 |                  238 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt |   0.0784313725490196 | 0.041666666666666664 |  0.07142857142857142 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                   99 |                   28 |                  123 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |    7.764705882352941 |   1.1666666666666665 |    8.785714285714285 |
+|                      3 - Andre innvandrere |   Gj.snitt |  0.04606465718074621 |  0.05031917132368415 |  0.04674875458219758 |
+|                      3 - Andre innvandrere |   Frekvens |               223211 |                42762 |               265978 |
+|                      3 - Andre innvandrere |        Sum |   10282.138193971543 |    2151.748404143382 |   12434.140246263747 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04132425024459761 |  0.03491920772562615 |  0.04053566429546904 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               823801 |               115669 |               939464 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |    34042.95867574976 |    4039.069838415451 |   38081.797321678525 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |  0.04022806461830852 | 0.060714285714285714 |  0.04331450094161959 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3161 |                  556 |                 3719 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   127.16091225847325 |    33.75714285714286 |   161.08662900188324 |
+|                                      Total |   Gj.snitt | 0.042138887343244114 |  0.03903558409564124 | 0.041732158281281496 |
+|                                      Total |   Frekvens |              1060322 |               159934 |              1220262 |
+|                                      Total |        Sum |    44680.78930556329 |    6243.117106752286 |    50924.16692863312 |
+
+
+
+### A4. Fødsler per kvinne 15–49 år i 2024, etter gruppe – hele landet
+tabulate gruppe if e2024 == 1, summarize(b2024) sum mean freq
+|                                     gruppe | Statistikk |                Total |
+|--------------------------------------------+------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt |  0.02195231221066255 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                20093 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |   441.08780924884263 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt | 0.042105263157894736 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                  187 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |    7.873684210526315 |
+|                      3 - Andre innvandrere |   Gj.snitt | 0.046458814898378255 |
+|                      3 - Andre innvandrere |   Frekvens |               271255 |
+|                      3 - Andre innvandrere |        Sum |   12602.185835259594 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04209049045811273 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               939851 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |   39558.789547547705 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |  0.03988062940857298 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3684 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   146.92023874118286 |
+|                                      Total |   Gj.snitt | 0.042715728313814906 |
+|                                      Total |   Frekvens |              1235072 |
+|                                      Total |        Sum |                52757 |
+
+
+
+### A5. Fødsler per kvinne i 2024, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+tabulate aldgr2024 gruppe if e2024 == 1, summarize(b2024) mean
+| aldgr2024 | 1 - Ukrainsk flyktning, kom 2022+ | 2 - Ukrainsk familiegjenforent, kom 2022+ | 3 - Andre innvandrere | 4 - Øvrige (ikke innvandrere) | 5 - Ukrainsk innvandrer, kom før 24.2.2022 |                 Total |
+|-----------+-----------------------------------+-------------------------------------------+-----------------------+-------------------------------+--------------------------------------------+-----------------------|
+| 1 - 15–19 |              0.001987281399046105 |                                         0 |  0.002135231316725979 |         0.0007674115209398699 |                                          0 | 0.0009274842450523936 |
+| 2 - 20–24 |              0.019161676646706587 |                                         - |  0.027694310897435896 |          0.015233863322212493 |                       0.009174311926605505 |  0.016832840199905517 |
+| 3 - 25–29 |               0.04506916555109326 |                                   0.09375 |   0.07975249226538329 |            0.0717557251908397 |                        0.05215419501133787 |   0.07281959648964083 |
+| 4 - 30–34 |              0.043003412969283276 |                       0.06382978723404255 |   0.10077673330685379 |           0.11920640678628233 |                        0.08319738988580751 |   0.11357252829560587 |
+| 5 - 35–39 |              0.031413612565445025 |                       0.02857142857142857 |   0.06647058823529411 |           0.06453056061213785 |                        0.06351183063511831 |   0.06442684425583765 |
+| 6 - 40–44 |               0.01130901894260673 |                       0.03225806451612903 |  0.019366805477259916 |          0.013237598129979808 |                         0.0187018701870187 |  0.015115336222563959 |
+| 7 - 45–49 |             0.0003937007874015748 |                                         0 | 0.0021732043898728677 |         0.0008962165129911024 |                       0.004792332268370607 |  0.001242350874557232 |
+|     Total |               0.02195231221066255 |                      0.042105263157894736 |  0.046458814898378255 |           0.04209049045811273 |                        0.03988062940857298 |  0.042715728313814906 |
+
+
+
+### A6. Fødsler per kvinne 15–49 år i 2024, etter gruppe – Akershus og resten av landet
+tabulate gruppe ak2024 if e2024 == 1, summarize(b2024) sum mean freq
+|                                     gruppe | Statistikk | 0 - Resten av landet |         1 - Akershus |                Total |
+|--------------------------------------------+------------+----------------------+----------------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt | 0.021922702176031178 | 0.022291021671826627 |  0.02195231221066255 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                18477 |                 1620 |                20093 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |    405.0657681065281 |    36.11145510835914 |   441.08780924884263 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt |   0.0457516339869281 |  0.02702702702702703 | 0.042105263157894736 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                  150 |                   41 |                  187 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |    6.862745098039215 |   1.1081081081081081 |    7.873684210526315 |
+|                      3 - Andre innvandrere |   Gj.snitt |  0.04560532142951664 |  0.05080255920978786 | 0.046458814898378255 |
+|                      3 - Andre innvandrere |   Frekvens |               226710 |                44545 |               271255 |
+|                      3 - Andre innvandrere |        Sum |   10339.182421285717 |                 2263 |   12602.185835259594 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04261551590813355 |  0.03836513200396227 |  0.04209049045811273 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               823766 |               116098 |               939851 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |    35105.21307757954 |    4454.115095396011 |   39558.789547547705 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |  0.04039756332157743 | 0.037037037037037035 |  0.03988062940857298 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3116 |                  564 |                 3684 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   125.87880731003527 |    20.88888888888889 |   146.92023874118286 |
+|                                      Total |   Gj.snitt |  0.04288513569598578 | 0.041600402802424184 | 0.042715728313814906 |
+|                                      Total |   Frekvens |              1072211 |               162857 |              1235072 |
+|                                      Total |        Sum |    45981.91422972861 |    6774.916799194395 |                52757 |
+
+
+
+### A7. Fødsler per kvinne 15–49 år i 2025, etter gruppe – hele landet
+tabulate gruppe if e2025 == 1, summarize(b2025) sum mean freq
+|                                     gruppe | Statistikk |                Total |
+|--------------------------------------------+------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt | 0.020748100526008183 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                23954 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |                  497 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt |  0.07024793388429752 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                  242 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |                   17 |
+|                      3 - Andre innvandrere |   Gj.snitt |  0.04458147592395848 |
+|                      3 - Andre innvandrere |   Frekvens |               273903 |
+|                      3 - Andre innvandrere |        Sum |                12211 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04383817841388182 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               942127 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |    41301.13151453524 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |   0.0369757174392936 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3620 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   133.85209713024284 |
+|                                      Total |   Gj.snitt | 0.043542332778870714 |
+|                                      Total |   Frekvens |              1243842 |
+|                                      Total |        Sum |    54159.78228833611 |
+
+
+
+### A8. Fødsler per kvinne i 2025, etter aldersgruppe og gruppe – hele landet (grunnlag for SFT)
+Hver celle = fødsler per kvinne i aldersgruppen. SFT for en gruppe = summen av kolonnen (uten Total) × 5.
+tabulate aldgr2025 gruppe if e2025 == 1, summarize(b2025) mean
+| aldgr2025 | 1 - Ukrainsk flyktning, kom 2022+ | 2 - Ukrainsk familiegjenforent, kom 2022+ | 3 - Andre innvandrere | 4 - Øvrige (ikke innvandrere) | 5 - Ukrainsk innvandrer, kom før 24.2.2022 |                 Total |
+|-----------+-----------------------------------+-------------------------------------------+-----------------------+-------------------------------+--------------------------------------------+-----------------------|
+| 1 - 15–19 |             0.0025109855618330196 |                                         0 | 0.0022517184166864187 |         0.0007996856408170581 |                                          0 | 0.0009804930306313287 |
+| 2 - 20–24 |              0.019783024888321635 |                        0.1111111111111111 |  0.025673940949935817 |          0.015752786751651676 |                       0.016483516483516484 |  0.017085364717572896 |
+| 3 - 25–29 |               0.04937361827560796 |                        0.1111111111111111 |   0.07519292301900997 |           0.07391976725300643 |                       0.050119331742243436 |   0.07372353673723536 |
+| 4 - 30–34 |               0.03793103448275862 |                        0.1111111111111111 |    0.1010697494832951 |            0.1244472741520206 |                        0.08844765342960288 |   0.11749596359900191 |
+| 5 - 35–39 |              0.029603729603729603 |                        0.1282051282051282 |   0.06511920827710302 |           0.06727021156306721 |                        0.05897435897435897 |   0.06580835622616754 |
+| 6 - 40–44 |               0.00927213722763097 |                                         0 |  0.019095655251747633 |          0.013475622515170538 |                        0.01533406352683461 |  0.015133626111711871 |
+| 7 - 45–49 |              0.001599488163787588 |                                         0 |  0.002213749846267372 |         0.0009241915386963949 |                       0.001455604075691412 |  0.001300188124564926 |
+|     Total |              0.020748100526008183 |                       0.07024793388429752 |   0.04458147592395848 |           0.04383817841388182 |                         0.0369757174392936 |  0.043542332778870714 |
+
+
+
+### A9. Fødsler per kvinne 15–49 år i 2025, etter gruppe – Akershus og resten av landet
+tabulate gruppe ak2025 if e2025 == 1, summarize(b2025) sum mean freq
+|                                     gruppe | Statistikk | 0 - Resten av landet |         1 - Akershus |                Total |
+|--------------------------------------------+------------+----------------------+----------------------+----------------------|
+|          1 - Ukrainsk flyktning, kom 2022+ |   Gj.snitt | 0.020966855887200146 |  0.01848341232227488 | 0.020748100526008183 |
+|          1 - Ukrainsk flyktning, kom 2022+ |   Frekvens |                21842 |                 2113 |                23954 |
+|          1 - Ukrainsk flyktning, kom 2022+ |        Sum |    457.9580662882256 |    39.05545023696683 |                  497 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Gj.snitt |  0.06565656565656566 |  0.09090909090909091 |  0.07024793388429752 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |   Frekvens |                  203 |                   41 |                  242 |
+|  2 - Ukrainsk familiegjenforent, kom 2022+ |        Sum |   13.328282828282829 |   3.7272727272727275 |                   17 |
+|                      3 - Andre innvandrere |   Gj.snitt |   0.0434262057109276 |  0.05032255252375556 |  0.04458147592395848 |
+|                      3 - Andre innvandrere |   Frekvens |               228014 |                45880 |               273903 |
+|                      3 - Andre innvandrere |        Sum |    9901.782868971444 |    2308.798709789905 |                12211 |
+|              4 - Øvrige (ikke innvandrere) |   Gj.snitt |  0.04449698090389907 |  0.03918649520436014 |  0.04383817841388182 |
+|              4 - Øvrige (ikke innvandrere) |   Frekvens |               825244 |               116875 |               942127 |
+|              4 - Øvrige (ikke innvandrere) |        Sum |    36720.86650905728 |    4579.921627009591 |    41301.13151453524 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Gj.snitt |  0.03656545870062031 |   0.0392156862745098 |   0.0369757174392936 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |   Frekvens |                 3060 |                  557 |                 3620 |
+| 5 - Ukrainsk innvandrer, kom før 24.2.2022 |        Sum |   111.89030362389813 |    21.84313725490196 |   133.85209713024284 |
+|                                      Total |   Gj.snitt |  0.04377528698379315 | 0.042024221035074576 | 0.043542332778870714 |
+|                                      Total |   Frekvens |              1078366 |               165472 |              1243842 |
+|                                      Total |        Sum |    47205.78112356508 |     6953.83190311586 |    54159.78228833611 |
+
+
+
+// ---------------------------------------------------------------------
+// B. Ukrainske kvinner kommet 2022+: andel som har født etter ankomst (t.o.m. 2025)
+// ---------------------------------------------------------------------
+generate fodt_etter = '0'
+replace fodt_etter = '1' if etter_ank >= 1
+generate fodt_unnf = '0'
+replace fodt_unnf = '1' if unnf_norge >= 1
+define-labels jatxt '0' 'Nei' '1' 'Ja'
+assign-labels fodt_etter jatxt
+assign-labels fodt_unnf jatxt
+
+generate alder_ank_gr = '1'
+replace alder_ank_gr = '2' if alder_ank >= 20
+replace alder_ank_gr = '3' if alder_ank >= 25
+replace alder_ank_gr = '4' if alder_ank >= 30
+replace alder_ank_gr = '5' if alder_ank >= 35
+replace alder_ank_gr = '6' if alder_ank >= 40
+define-labels alder_ank_txt '1' 'Under 20' '2' '20–24' '3' '25–29' '4' '30–34' '5' '35–39' '6' '40–49'
+assign-labels alder_ank_gr alder_ank_txt
+
+## B. Ukrainske kvinner som kom 2022 eller senere: har de født i Norge?
+
+Kvinner 15–49 år ved ankomst. Fødsler t.o.m. desember 2025. Radprosent: andel **Ja** = andel av
+kvinnene som har født minst ett barn. Kvinner som kom tidlig har vært lenger i Norge – sammenlign
+derfor innen samme ankomstår.
+
+- **Født etter ankomst**: barnet er født etter mors ankomstmåned (kan være unnfanget i Ukraina).
+- **Unnfanget i Norge**: barnet er født minst 9 måneder etter mors ankomstmåned.
+
+### B1. Andel kvinner som har født etter ankomst – flyktninger og familiegjenforente, alle ankomstår
+tabulate gruppe fodt_etter if (gruppe == '1' | gruppe == '2') & alder_ank >= 15 & alder_ank <= 49, rowpct
+|                                    gruppe |           0 - Nei |             1 - Ja | Total |
+|-------------------------------------------+-------------------+--------------------+-------|
+|         1 - Ukrainsk flyktning, kom 2022+ | 94.53328232593726 |  5.489671002295333 |   100 |
+| 2 - Ukrainsk familiegjenforent, kom 2022+ | 84.35114503816794 | 17.938931297709924 |   100 |
+|                                     Total | 94.39984854221886 |   5.57364634608103 |   100 |
+
+
+
+### B2. Andel flyktningkvinner som har født et barn unnfanget i Norge, etter ankomstår
+Senere ankomstår har kortere tid i Norge – lavere andel er ventet.
+tabulate ankaar fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49, rowpct
+| ankaar |           0 - Nei |             1 - Ja | Total |
+|--------+-------------------+--------------------+-------|
+|   2022 | 94.77393373604247 |  5.244371224601867 |   100 |
+|   2023 | 96.67780816367872 | 3.3221918363212803 |   100 |
+|   2024 | 98.09203142536475 | 1.8144407033295922 |   100 |
+|  Total | 96.17061973986227 |  3.840856924254017 |   100 |
+
+
+
+### B3. Flyktningkvinner som kom i 2022: andel med barn unnfanget i Norge, etter alder ved ankomst
+tabulate alder_ank_gr fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49 & ankaar == 2022, rowpct
+| alder_ank_gr |           0 - Nei |             1 - Ja | Total |
+|--------------+-------------------+--------------------+-------|
+| 1 - Under 20 | 99.25705794947994 | 0.7429420505200595 |   100 |
+|    2 - 20–24 | 93.15746084089035 |  6.842539159109646 |   100 |
+|    3 - 25–29 | 88.48207475209763 | 11.670480549199084 |   100 |
+|    4 - 30–34 | 89.82300884955752 | 10.730088495575222 |   100 |
+|    5 - 35–39 | 95.03219871205152 |  5.151793928242871 |   100 |
+|    6 - 40–49 | 99.47661105659142 | 0.5888125613346418 |   100 |
+|        Total | 94.77106227106228 |  5.283882783882784 |   100 |
+
+
+
+### B4. Flyktningkvinner som kom i 2022: andel med barn unnfanget i Norge – Akershus og resten av landet
+Bosted 1.1.2026. «Ikke bosatt» = har flyttet fra Norge (eller er død) før 1.1.2026.
+tabulate ak2026 fodt_unnf if gruppe == '1' & alder_ank >= 15 & alder_ank <= 49 & ankaar == 2022, rowpct
+|               ak2026 |           0 - Nei |            1 - Ja | Total |
+|----------------------+-------------------+-------------------+-------|
+| 0 - Resten av landet | 93.75623130608176 | 6.181455633100698 |   100 |
+|         1 - Akershus |  94.8529411764706 |              6.25 |   100 |
+|      9 - Ikke bosatt | 99.13294797687861 | 1.252408477842004 |   100 |
+|                Total | 94.77106227106228 | 5.283882783882784 |   100 |
+
+
+
+### B5. Antall kvinner etter hvor mange barn de har født etter ankomst – flyktninger og familiegjenforente
+tabulate etter_ank if (gruppe == '1' | gruppe == '2') & alder_ank >= 15 & alder_ank <= 49
+| etter_ank |       |
+|-----------+-------|
+|         0 | 24931 |
+|         1 |  1412 |
+|         2 |    60 |
+|     Total | 26410 |
+
+
+
+// Bosted året etter fødselsåret (for fødselstabellene under)
+merge ak2023 ak2024 ak2025 ak2026 into barn on fnr_mor
+
+// ---------------------------------------------------------------------
+// C. Fars bakgrunn – barn født etter mors ankomst, mor i gruppe 1 eller 2
+// ---------------------------------------------------------------------
+use barn
+keep if (gruppe == '1' | gruppe == '2') & etter_ank == 1
+
+create-dataset fedre
+import fdb/BEFOLKNING_LANDBAK3GEN as far_landbak
+import fdb/BEFOLKNING_INVKAT as far_invkat
+import fdb/BEFOLKNING_FORSTDATO as far_forstdato
+merge far_landbak far_invkat far_forstdato into barn on fnr_far
+delete-dataset fedre
+use barn
+
+generate far_kat = '4'
+replace far_kat = '3' if far_landbak == '000'
+replace far_kat = '2' if far_landbak == '148'
+replace far_kat = '1' if far_landbak == '148' & far_invkat == 'B' & far_forstdato >= 20220224
+replace far_kat = '9' if sysmiss(far_landbak)
+define-labels far_kattxt '1' 'Ukrainsk, kom også 2022+' '2' 'Ukrainsk bakgrunn, i Norge fra før' '3' 'Norsk bakgrunn' '4' 'Annen landbakgrunn' '9' 'Ingen registrert far'
+assign-labels far_kat far_kattxt
+
+// Mors bosted 1.1. året etter fødselen
+generate ak_fodsel = '9'
+replace ak_fodsel = ak2023 if fodeaar == 2022
+replace ak_fodsel = ak2024 if fodeaar == 2023
+replace ak_fodsel = ak2025 if fodeaar == 2024
+replace ak_fodsel = ak2026 if fodeaar == 2025
+assign-labels ak_fodsel aktxt
+
+## C. Hvem er far?
+
+Barn født etter mors ankomst (mars 2022 – desember 2025), der mor er ukrainsk flyktning eller
+familiegjenforent som kom 2022 eller senere. Fars bakgrunn er hentet via barnets registrerte far.
+
+- **Ukrainsk, kom også 2022+**: far er ukrainsk innvandrer med første oppholdsdato 24.2.2022 eller senere.
+- **Ukrainsk bakgrunn, i Norge fra før**: ukrainsk landbakgrunn, men kom tidligere (eller er født i Norge).
+- **Ingen registrert far**: kan bl.a. være far som bor i Ukraina og ikke er registrert i Norge.
+
+### C1. Antall fødsler etter fars bakgrunn
+tabulate far_kat, missing
+|                                far_kat |      |
+|----------------------------------------+------|
+|           1 - Ukrainsk, kom også 2022+ |  974 |
+| 2 - Ukrainsk bakgrunn, i Norge fra før |   36 |
+|                     3 - Norsk bakgrunn |   77 |
+|                 4 - Annen landbakgrunn |  250 |
+|               9 - Ingen registrert far |  193 |
+|                                  Total | 1532 |
+
+
+
+### C2. Fødsler etter fars bakgrunn og mors gruppe (kolonneprosent)
+Familiegjenforente har trolig kommet til en partner som allerede bodde i Norge.
+tabulate far_kat gruppe, missing colpct
+|                                far_kat | 1 - Ukrainsk flyktning, kom 2022+ | 2 - Ukrainsk familiegjenforent, kom 2022+ |              Total |
+|----------------------------------------+-----------------------------------+-------------------------------------------+--------------------|
+|           1 - Ukrainsk, kom også 2022+ |                 65.58922558922559 |                        14.583333333333334 | 63.577023498694516 |
+| 2 - Ukrainsk bakgrunn, i Norge fra før |                2.0875420875420874 |                        10.416666666666666 |  2.349869451697128 |
+|                     3 - Norsk bakgrunn |                 4.983164983164984 |                        14.583333333333334 |  5.026109660574413 |
+|                 4 - Annen landbakgrunn |                15.084175084175085 |                        60.416666666666664 | 16.318537859007833 |
+|               9 - Ingen registrert far |                12.794612794612794 |                                      12.5 | 12.597911227154047 |
+|                                  Total |                               100 |                                       100 |                100 |
+
+
+
+### C3. Fødsler etter fars bakgrunn og barnets fødselsår (kolonneprosent)
+2022 = mars–desember.
+tabulate far_kat fodeaar, missing colpct
+|                                far_kat |               2022 |               2023 |               2024 |               2025 |              Total |
+|----------------------------------------+--------------------+--------------------+--------------------+--------------------+--------------------|
+|           1 - Ukrainsk, kom også 2022+ |   71.2871287128713 |  64.30517711171662 |  66.97416974169742 | 60.810810810810814 | 63.577023498694516 |
+| 2 - Ukrainsk bakgrunn, i Norge fra før |                  - | 1.6348773841961852 | 1.6605166051660516 |  3.088803088803089 |  2.349869451697128 |
+|                     3 - Norsk bakgrunn |                  - | 4.9046321525885554 |  4.981549815498155 |  6.177606177606178 |  5.026109660574413 |
+|                 4 - Annen landbakgrunn | 14.851485148514852 |  19.07356948228883 | 14.944649446494465 | 17.374517374517374 | 16.318537859007833 |
+|               9 - Ingen registrert far | 14.851485148514852 | 11.716621253405995 | 11.439114391143912 | 14.285714285714286 | 12.597911227154047 |
+|                                  Total |                100 |                100 |                100 |                100 |                100 |
+
+
+
+### C4. Antall fødsler etter fars bakgrunn – bare barn unnfanget i Norge (født minst 9 mnd etter mors ankomst)
+tabulate far_kat if unnf_norge == 1, missing
+|                                far_kat |      |
+|----------------------------------------+------|
+|           1 - Ukrainsk, kom også 2022+ |  649 |
+| 2 - Ukrainsk bakgrunn, i Norge fra før |   27 |
+|                     3 - Norsk bakgrunn |   74 |
+|                 4 - Annen landbakgrunn |  192 |
+|               9 - Ingen registrert far |  101 |
+|                                  Total | 1063 |
+
+
+
+### C5. Fødsler etter fars bakgrunn – Akershus og resten av landet (kolonneprosent)
+Mors bosted 1.1. året etter fødselen. «Ikke bosatt» = mor hadde flyttet fra Norge før 1.1. året etter.
+tabulate far_kat ak_fodsel, missing colpct
+|                                far_kat | 0 - Resten av landet |       1 - Akershus |    9 - Ikke bosatt |              Total |
+|----------------------------------------+----------------------+--------------------+--------------------+--------------------|
+|           1 - Ukrainsk, kom også 2022+ |    63.91752577319588 |  55.55555555555556 |  44.44444444444444 | 63.577023498694516 |
+| 2 - Ukrainsk bakgrunn, i Norge fra før |   1.7673048600883652 |  6.944444444444445 |                  - |  2.349869451697128 |
+|                     3 - Norsk bakgrunn |    5.154639175257732 |  4.861111111111111 |                  - |  5.026109660574413 |
+|                 4 - Annen landbakgrunn |   15.832106038291606 | 22.916666666666668 |                  - | 16.318537859007833 |
+|               9 - Ingen registrert far |   12.371134020618557 |  9.722222222222221 | 38.888888888888886 | 12.597911227154047 |
+|                                  Total |                  100 |                100 |                100 |                100 |
+
+
+// Annen landbakgrunn delt i grove regioner. Tabell på land for den lille gruppen
+// "annen landbakgrunn" ble stoppet av avsløringskontrollen (første kjøring 2026-11-03).
+clone-variables far_landbak -> far_lbn
+destring far_lbn
+generate far_region = '9'
+replace far_region = '1' if far_kat == '1' | far_kat == '2'
+replace far_region = '2' if far_kat == '3'
+replace far_region = '3' if far_kat == '4' & far_lbn >= 101 & far_lbn <= 162 & far_lbn != 143
+replace far_region = '4' if far_kat == '4' & (far_lbn < 101 | far_lbn > 162 | far_lbn == 143)
+define-labels far_regiontxt '1' 'Ukraina' '2' 'Norge' '3' 'Annet europeisk land' '4' 'Land utenfor Europa' '9' 'Ingen registrert far'
+assign-labels far_region far_regiontxt
+
+### C6. Antall fødsler etter fars landbakgrunn i grove regioner
+«Annet europeisk land» = landkode 101–162 unntatt Ukraina og Tyrkia.
+tabulate far_region, missing
+|               far_region |      |
+|--------------------------+------|
+|              1 - Ukraina | 1016 |
+|                2 - Norge |   77 |
+| 3 - Annet europeisk land |  161 |
+|  4 - Land utenfor Europa |   92 |
+| 9 - Ingen registrert far |  193 |
+|                    Total | 1532 |
+
+

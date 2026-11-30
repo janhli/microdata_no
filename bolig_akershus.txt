@@ -1,0 +1,189 @@
+// =====================================================================
+// Hvordan bor de? Boforhold i Akershus 1.1.2024 etter flyttebakgrunn, alder og nybakte mødre
+//
+// Grunnlag for presentasjonen «Mer enn befolkningsvekst» (plantreff 2026).
+//
+// Populasjon: personer bosatt i Akershus 1.1.2024 (siste år med BOFORHOLD-variabler).
+//             Gran (3446) er regnet med, fordi kommunen overføres til Akershus i 2028.
+// Flyttebakgrunn: bosted 1.1.2021 sammenlignet med 1.1.2024.
+//   1 Bodde i Akershus også i 2021 (uansett intern flytting)
+//   2 Flyttet fra Oslo
+//   3 Flyttet fra andre fylker
+//   4 Ikke bosatt i Norge 1.1.2021 (innvandret eller født etter 1.1.2021)
+// Nybakte mødre: kvinner som fikk barn i 2021–2023.
+//
+// Variabler: se metadata/variabler.csv eller https://microdata.no/discovery/variables
+// Laget 2026-11-05. Første kjøring var uten Gran. Gran er lagt til etterpå.
+// =====================================================================
+
+// Versjon 57 er siste tilgjengelige i analysemiljøet (nov. 2026)
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Mødre med barn født 2021–2023
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202101 & faarmnd <= 202312
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+collapse (count) faarmnd -> ant_barn_2021_23, by(fnr_mor)
+
+// ---------------------------------------------------------------------
+// 2. Bosatte i Akershus 1.1.2024
+// ---------------------------------------------------------------------
+create-dataset bosatte
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2024-01-01 as bo2024
+generate fylke2024 = substr(bo2024,1,2)
+replace fylke2024 = '32' if bo2024 == '3446'
+keep if fylke2024 == '32'
+
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2021-01-01 as bo2021
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+import fdb/BEFOLKNING_KJOENN as kjonn
+import fdb/BEFOLKNING_INVKAT as innvkat
+import fdb/BOFORHOLD_EIE_LEIE 2024-01-01 as eieleie
+import fdb/BOFORHOLD_BYGNINGSTYPE_AGGR 2024-01-01 as bygg
+import fdb/BOFORHOLD_TRANGBODD 2024-01-01 as trangbodd
+import fdb/BOFORHOLD_P_AREAL 2024-01-01 as pareal
+
+// Merge kjøres fra datasettet variabelen kommer fra
+use barn
+merge ant_barn_2021_23 into bosatte
+use bosatte
+
+// Viken-numre (2020–2023) -> Akershus-numre (fra 2024)
+recode bo2021 ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('3029' = '3222') ('3027' = '3224') ('3026' = '3226') ('3034' = '3228') ('3032' = '3230') ('3031' = '3232') ('3054' = '3234') ('3053' = '3236') ('3036' = '3238') ('3035' = '3240') ('3037' = '3242')
+generate fylke2021 = substr(bo2021,1,2)
+replace fylke2021 = '32' if bo2021 == '3446'
+
+// --- Flyttebakgrunn ---
+generate flyttebak = '3'
+replace flyttebak = '1' if fylke2021 == '32'
+replace flyttebak = '2' if bo2021 == '0301'
+replace flyttebak = '4' if sysmiss(bo2021)
+define-labels flyttetxt '1' 'Bodde i Akershus i 2021' '2' 'Flyttet fra Oslo' '3' 'Flyttet fra andre fylker' '4' 'Ikke bosatt i Norge i 2021'
+assign-labels flyttebak flyttetxt
+
+// --- Alder ved utgangen av 2023 ---
+generate alder = 2023 - int(faarmnd/100)
+generate aldgr = '1'
+replace aldgr = '2' if alder >= 25
+replace aldgr = '3' if alder >= 35
+replace aldgr = '4' if alder >= 45
+replace aldgr = '5' if alder >= 67
+replace aldgr = '6' if alder >= 80
+replace aldgr = '9' if sysmiss(alder)
+define-labels aldtxt '1' 'Under 25' '2' '25–34' '3' '35–44' '4' '45–66' '5' '67–79' '6' '80 og over' '9' 'Ukjent'
+assign-labels aldgr aldtxt
+
+// --- Eie eller leie ---
+generate eie = '9'
+replace eie = '1' if eieleie == '1' | eieleie == '2'
+replace eie = '2' if eieleie == '3'
+define-labels eietxt '1' 'Eier' '2' 'Leier' '9' 'Ukjent'
+assign-labels eie eietxt
+
+// --- Boligtype ---
+generate boligtype = '9'
+replace boligtype = '1' if bygg == '01'
+replace boligtype = '2' if bygg == '02' | bygg == '03'
+replace boligtype = '3' if bygg == '04'
+replace boligtype = '4' if bygg == '05' | bygg == '06'
+define-labels boligtxt '1' 'Enebolig' '2' 'Tomannsbolig, rekkehus o.l.' '3' 'Store boligbygg' '4' 'Bofellesskap og andre' '9' 'Ukjent'
+assign-labels boligtype boligtxt
+
+// --- Trangboddhet ---
+generate trang = '9'
+replace trang = '1' if trangbodd == '1'
+replace trang = '2' if trangbodd == '2'
+define-labels trangtxt '1' 'Trangbodd' '2' 'Ikke trangbodd' '9' 'Ukjent'
+assign-labels trang trangtxt
+
+// --- Nybakte mødre ---
+generate nybakt = '0'
+replace nybakt = '1' if ant_barn_2021_23 >= 1
+define-labels nybakttxt '0' 'Ingen fødsel 2021–2023' '1' 'Fikk barn 2021–2023'
+assign-labels nybakt nybakttxt
+
+// --- Innvandringskategori for nybakte mødre ---
+generate invgr = '2'
+replace invgr = '1' if innvkat == 'B'
+define-labels invtxt '1' 'Innvandrer' '2' 'Ikke innvandrer'
+assign-labels invgr invtxt
+
+// ---------------------------------------------------------------------
+// 3. Tabeller
+// ---------------------------------------------------------------------
+textblock
+# Hvordan bor de? Boforhold i Akershus 1.1.2024
+
+Personer bosatt i Akershus, inkludert Gran, 1.1.2024. Boforhold er målt på husholdningen personen bor i.
+Tabellene A bruker personer 25–66 år, slik at flyttegruppene kan sammenlignes uten studenter og
+pensjonister. Alle tall er støylagt av microdata.
+endblock
+
+textblock
+### Kontroll. Antall personer etter flyttebakgrunn
+endblock
+tabulate flyttebak, missing
+
+textblock
+### A1. Eie eller leie etter flyttebakgrunn, 25–66 år (radprosent)
+endblock
+tabulate flyttebak eie if alder >= 25 & alder <= 66, missing rowpct
+
+textblock
+### A2. Boligtype etter flyttebakgrunn, 25–66 år (radprosent)
+endblock
+tabulate flyttebak boligtype if alder >= 25 & alder <= 66, missing rowpct
+
+textblock
+### A3. Trangboddhet etter flyttebakgrunn, 25–66 år (radprosent)
+endblock
+tabulate flyttebak trang if alder >= 25 & alder <= 66, missing rowpct
+
+textblock
+### A4. P-areal etter flyttebakgrunn, 25–66 år (median = 50%)
+endblock
+tabulate flyttebak if alder >= 25 & alder <= 66, summarize(pareal) mean p50
+
+textblock
+### B1. Boligtype etter aldersgruppe (radprosent)
+Viktigst for spørsmålet om hvor de eldre bor i dag.
+endblock
+tabulate aldgr boligtype, missing rowpct
+
+textblock
+### B2. Eie eller leie etter aldersgruppe (radprosent)
+endblock
+tabulate aldgr eie, missing rowpct
+
+textblock
+### B3. P-areal etter aldersgruppe (median = 50%)
+endblock
+tabulate aldgr, summarize(pareal) mean p50
+
+textblock
+### C1. Kvinner 25–44 år: eie eller leie etter om de fikk barn 2021–2023 (radprosent)
+endblock
+tabulate nybakt eie if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+
+textblock
+### C2. Kvinner 25–44 år: boligtype etter om de fikk barn 2021–2023 (radprosent)
+endblock
+tabulate nybakt boligtype if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+
+textblock
+### C3. Kvinner 25–44 år: trangboddhet etter om de fikk barn 2021–2023 (radprosent)
+endblock
+tabulate nybakt trang if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+
+textblock
+### C4. Mødre som fikk barn 2021–2023: eie eller leie etter innvandringsbakgrunn (radprosent)
+endblock
+tabulate invgr eie if nybakt == '1', missing rowpct
+
+textblock
+### C5. Mødre som fikk barn 2021–2023: trangboddhet etter innvandringsbakgrunn (radprosent)
+endblock
+tabulate invgr trang if nybakt == '1', missing rowpct

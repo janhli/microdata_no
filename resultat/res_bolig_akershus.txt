@@ -1,0 +1,290 @@
+// =====================================================================
+// Hvordan bor de? Boforhold i Akershus 1.1.2024 etter flyttebakgrunn, alder og nybakte mødre
+//
+// Grunnlag for presentasjonen «Mer enn befolkningsvekst» (plantreff 2026).
+//
+// Populasjon: personer bosatt i Akershus 1.1.2024 (siste år med BOFORHOLD-variabler).
+//             Gran (3446) er regnet med, fordi kommunen overføres til Akershus i 2028.
+// Flyttebakgrunn: bosted 1.1.2021 sammenlignet med 1.1.2024.
+//   1 Bodde i Akershus også i 2021 (uansett intern flytting)
+//   2 Flyttet fra Oslo
+//   3 Flyttet fra andre fylker
+//   4 Ikke bosatt i Norge 1.1.2021 (innvandret eller født etter 1.1.2021)
+// Nybakte mødre: kvinner som fikk barn i 2021–2023.
+//
+// Variabler: se metadata/variabler.csv eller https://microdata.no/discovery/variables
+// Laget 2026-11-05. Første kjøring var uten Gran. Gran er lagt til etterpå.
+// =====================================================================
+
+// Versjon 57 er siste tilgjengelige i analysemiljøet (nov. 2026)
+require no.ssb.fdb:57 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Mødre med barn født 2021–2023
+// ---------------------------------------------------------------------
+create-dataset barn
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+keep if faarmnd >= 202101 & faarmnd <= 202312
+import fdb/BEFOLKNING_MOR_FNR as fnr_mor
+collapse (count) faarmnd -> ant_barn_2021_23, by(fnr_mor)
+
+// ---------------------------------------------------------------------
+// 2. Bosatte i Akershus 1.1.2024
+// ---------------------------------------------------------------------
+create-dataset bosatte
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2024-01-01 as bo2024
+generate fylke2024 = substr(bo2024,1,2)
+replace fylke2024 = '32' if bo2024 == '3446'
+keep if fylke2024 == '32'
+
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2021-01-01 as bo2021
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+import fdb/BEFOLKNING_KJOENN as kjonn
+import fdb/BEFOLKNING_INVKAT as innvkat
+import fdb/BOFORHOLD_EIE_LEIE 2024-01-01 as eieleie
+import fdb/BOFORHOLD_BYGNINGSTYPE_AGGR 2024-01-01 as bygg
+import fdb/BOFORHOLD_TRANGBODD 2024-01-01 as trangbodd
+import fdb/BOFORHOLD_P_AREAL 2024-01-01 as pareal
+
+// Merge kjøres fra datasettet variabelen kommer fra
+use barn
+merge ant_barn_2021_23 into bosatte
+use bosatte
+
+// Viken-numre (2020–2023) -> Akershus-numre (fra 2024)
+recode bo2021 ('3024' = '3201') ('3025' = '3203') ('3030' = '3205') ('3020' = '3207') ('3033' = '3209') ('3023' = '3212') ('3022' = '3214') ('3019' = '3216') ('3021' = '3218') ('3028' = '3220') ('3029//...
+generate fylke2021 = substr(bo2021,1,2)
+replace fylke2021 = '32' if bo2021 == '3446'
+
+// --- Flyttebakgrunn ---
+generate flyttebak = '3'
+replace flyttebak = '1' if fylke2021 == '32'
+replace flyttebak = '2' if bo2021 == '0301'
+replace flyttebak = '4' if sysmiss(bo2021)
+define-labels flyttetxt '1' 'Bodde i Akershus i 2021' '2' 'Flyttet fra Oslo' '3' 'Flyttet fra andre fylker' '4' 'Ikke bosatt i Norge i 2021'
+assign-labels flyttebak flyttetxt
+
+// --- Alder ved utgangen av 2023 ---
+generate alder = 2023 - int(faarmnd/100)
+generate aldgr = '1'
+replace aldgr = '2' if alder >= 25
+replace aldgr = '3' if alder >= 35
+replace aldgr = '4' if alder >= 45
+replace aldgr = '5' if alder >= 67
+replace aldgr = '6' if alder >= 80
+replace aldgr = '9' if sysmiss(alder)
+define-labels aldtxt '1' 'Under 25' '2' '25–34' '3' '35–44' '4' '45–66' '5' '67–79' '6' '80 og over' '9' 'Ukjent'
+assign-labels aldgr aldtxt
+
+// --- Eie eller leie ---
+generate eie = '9'
+replace eie = '1' if eieleie == '1' | eieleie == '2'
+replace eie = '2' if eieleie == '3'
+define-labels eietxt '1' 'Eier' '2' 'Leier' '9' 'Ukjent'
+assign-labels eie eietxt
+
+// --- Boligtype ---
+generate boligtype = '9'
+replace boligtype = '1' if bygg == '01'
+replace boligtype = '2' if bygg == '02' | bygg == '03'
+replace boligtype = '3' if bygg == '04'
+replace boligtype = '4' if bygg == '05' | bygg == '06'
+define-labels boligtxt '1' 'Enebolig' '2' 'Tomannsbolig, rekkehus o.l.' '3' 'Store boligbygg' '4' 'Bofellesskap og andre' '9' 'Ukjent'
+assign-labels boligtype boligtxt
+
+// --- Trangboddhet ---
+generate trang = '9'
+replace trang = '1' if trangbodd == '1'
+replace trang = '2' if trangbodd == '2'
+define-labels trangtxt '1' 'Trangbodd' '2' 'Ikke trangbodd' '9' 'Ukjent'
+assign-labels trang trangtxt
+
+// --- Nybakte mødre ---
+generate nybakt = '0'
+replace nybakt = '1' if ant_barn_2021_23 >= 1
+define-labels nybakttxt '0' 'Ingen fødsel 2021–2023' '1' 'Fikk barn 2021–2023'
+assign-labels nybakt nybakttxt
+
+// --- Innvandringskategori for nybakte mødre ---
+generate invgr = '2'
+replace invgr = '1' if innvkat == 'B'
+define-labels invtxt '1' 'Innvandrer' '2' 'Ikke innvandrer'
+assign-labels invgr invtxt
+
+// ---------------------------------------------------------------------
+// 3. Tabeller
+// ---------------------------------------------------------------------
+# Hvordan bor de? Boforhold i Akershus 1.1.2024
+
+Personer bosatt i Akershus, inkludert Gran, 1.1.2024. Boforhold er målt på husholdningen personen bor i.
+Tabellene A bruker personer 25–66 år, slik at flyttegruppene kan sammenlignes uten studenter og
+pensjonister. Alle tall er støylagt av microdata.
+
+### Kontroll. Antall personer etter flyttebakgrunn
+tabulate flyttebak, missing
+|                      flyttebak |        |
+|--------------------------------+--------|
+|    1 - Bodde i Akershus i 2021 | 629086 |
+|           2 - Flyttet fra Oslo |  39380 |
+|   3 - Flyttet fra andre fylker |  23913 |
+| 4 - Ikke bosatt i Norge i 2021 |  50014 |
+|                          Total | 742392 |
+
+
+
+### A1. Eie eller leie etter flyttebakgrunn, 25–66 år (radprosent)
+tabulate flyttebak eie if alder >= 25 & alder <= 66, missing rowpct
+|                      flyttebak |           1 - Eier |          2 - Leier |         9 - Ukjent | Total |
+|--------------------------------+--------------------+--------------------+--------------------+-------|
+|    1 - Bodde i Akershus i 2021 |  84.42206556363878 | 13.247886697529884 |  2.328892534201277 |   100 |
+|           2 - Flyttet fra Oslo |  77.99854615943785 | 20.651459032849875 | 1.3361487071203573 |   100 |
+|   3 - Flyttet fra andre fylker |  59.27378542510122 | 38.695597165991906 | 2.0812246963562755 |   100 |
+| 4 - Ikke bosatt i Norge i 2021 | 35.403264394704664 | 58.381625817427825 | 6.1832101653463765 |   100 |
+|                          Total |  80.75076811944349 | 16.822486925496683 | 2.4279651606888795 |   100 |
+
+
+
+### A2. Boligtype etter flyttebakgrunn, 25–66 år (radprosent)
+tabulate flyttebak boligtype if alder >= 25 & alder <= 66, missing rowpct
+|                      flyttebak |      1 - Enebolig | 2 - Tomannsbolig, rekkehus o.l. | 3 - Store boligbygg | 4 - Bofellesskap og andre |         9 - Ukjent | Total |
+|--------------------------------+-------------------+---------------------------------+---------------------+---------------------------+--------------------+-------|
+|    1 - Bodde i Akershus i 2021 | 51.12531371025735 |                26.3216262970782 |  17.827695453403376 |        2.3921399876970706 | 2.3309141423038824 |   100 |
+|           2 - Flyttet fra Oslo | 34.62217453009796 |              31.056803627678356 |  29.433348333275642 |         3.544601751531725 | 1.3361487071203573 |   100 |
+|   3 - Flyttet fra andre fylker | 36.55743927125506 |              21.621963562753038 |   33.53997975708502 |         6.344888663967612 | 2.0812246963562755 |   100 |
+| 4 - Ikke bosatt i Norge i 2021 | 36.63671646552182 |                19.3311712478069 |  28.938274230421605 |          8.88404487213568 | 6.1832101653463765 |   100 |
+|                          Total | 48.73257241310306 |              26.151935124107116 |   19.76318249151347 |         2.926785221845585 |  2.427477078437258 |   100 |
+
+
+
+### A3. Trangboddhet etter flyttebakgrunn, 25–66 år (radprosent)
+tabulate flyttebak trang if alder >= 25 & alder <= 66, missing rowpct
+|                      flyttebak |      1 - Trangbodd | 2 - Ikke trangbodd |         9 - Ukjent | Total |
+|--------------------------------+--------------------+--------------------+--------------------+-------|
+|    1 - Bodde i Akershus i 2021 |  7.203278470740111 |   88.9409372752766 | 3.8537626458806846 |   100 |
+|           2 - Flyttet fra Oslo |  8.439198310775728 |  88.75004326906435 | 2.8142199453079026 |   100 |
+|   3 - Flyttet fra andre fylker | 11.766194331983806 |  83.39448380566802 |  4.877277327935222 |   100 |
+| 4 - Ikke bosatt i Norge i 2021 |  20.17651124461694 |  69.55181030357808 | 10.223829018023286 |   100 |
+|                          Total |  8.061410508898959 |  87.82600843894213 |  4.113313175536342 |   100 |
+
+
+
+### A4. P-areal etter flyttebakgrunn, 25–66 år (median = 50%)
+tabulate flyttebak if alder >= 25 & alder <= 66, summarize(pareal) mean p50
+|                      flyttebak | Statistikk |              Total |
+|--------------------------------+------------+--------------------|
+|    1 - Bodde i Akershus i 2021 |   Gj.snitt | 128.36285697108158 |
+|    1 - Bodde i Akershus i 2021 |        50% |                121 |
+|           2 - Flyttet fra Oslo |   Gj.snitt | 112.15376386263952 |
+|           2 - Flyttet fra Oslo |        50% |                105 |
+|   3 - Flyttet fra andre fylker |   Gj.snitt |  97.15008319467555 |
+|   3 - Flyttet fra andre fylker |        50% |                 83 |
+| 4 - Ikke bosatt i Norge i 2021 |   Gj.snitt |  90.93057782528653 |
+| 4 - Ikke bosatt i Norge i 2021 |        50% |                 72 |
+|                          Total |   Gj.snitt |  124.4046901548016 |
+|                          Total |        50% |                118 |
+
+
+
+### B1. Boligtype etter aldersgruppe (radprosent)
+Viktigst for spørsmålet om hvor de eldre bor i dag.
+tabulate aldgr boligtype, missing rowpct
+|          aldgr |       1 - Enebolig | 2 - Tomannsbolig, rekkehus o.l. | 3 - Store boligbygg | 4 - Bofellesskap og andre |         9 - Ukjent | Total |
+|----------------+--------------------+---------------------------------+---------------------+---------------------------+--------------------+-------|
+|   1 - Under 25 |  49.80447421008034 |              29.714482502367606 |   14.84591298989066 |         3.469619868864047 |  2.162338515635266 |   100 |
+|      2 - 25–34 |  36.35874234007216 |              24.712215795200734 |  30.904301013687647 |         4.956188076284291 | 3.0719890040662046 |   100 |
+|      3 - 35–44 | 46.591834030551404 |              30.025175566450244 |  17.847205133544076 |        2.8279922012530996 | 2.7077930682011773 |   100 |
+|      4 - 45–66 |  54.75993892960761 |              24.842365509066003 |  16.208100590869883 |         2.154068976332917 | 2.0336809671631326 |   100 |
+|      5 - 67–79 |  47.41983250998594 |               20.76577529460075 |   27.57985640157784 |         2.650473476599928 | 1.5902840859599567 |   100 |
+| 6 - 80 og over | 37.865376042794374 |              18.576068267210086 |  34.573011526459915 |         4.951283194294084 |  4.040629179137745 |   100 |
+|     9 - Ukjent | 42.857142857142854 |              21.978021978021978 |  25.824175824175825 |        7.6923076923076925 |                  - |   100 |
+|          Total |  48.44718154290456 |               26.30726085410403 |  19.775940473496483 |        3.1453733337643723 | 2.3262642916410736 |   100 |
+
+
+
+### B2. Eie eller leie etter aldersgruppe (radprosent)
+tabulate aldgr eie, missing rowpct
+|          aldgr |          1 - Eier |          2 - Leier |         9 - Ukjent | Total |
+|----------------+-------------------+--------------------+--------------------+-------|
+|   1 - Under 25 | 79.83206985459044 | 18.004232238419117 |  2.162338515635266 |   100 |
+|      2 - 25–34 | 69.12089800125995 | 27.811694633755227 | 3.0719890040662046 |   100 |
+|      3 - 35–44 |  78.7029851028791 |  18.58543602945352 | 2.7077930682011773 |   100 |
+|      4 - 45–66 | 86.42752042214217 | 11.541566151135383 |  2.030913426722448 |   100 |
+|      5 - 67–79 |  90.6698356208703 |  7.737391585679977 | 1.5902840859599567 |   100 |
+| 6 - 80 og over | 84.21002356237662 |  11.74934725848564 |  4.040629179137745 |   100 |
+|     9 - Ukjent | 54.94505494505494 | 37.362637362637365 |                  - |   100 |
+|          Total | 81.69336415263095 | 15.982122652183753 | 2.3249172943673964 |   100 |
+
+
+
+### B3. P-areal etter aldersgruppe (median = 50%)
+tabulate aldgr, summarize(pareal) mean p50
+|          aldgr | Statistikk |              Total |
+|----------------+------------+--------------------|
+|   1 - Under 25 |   Gj.snitt | 131.17900004699027 |
+|   1 - Under 25 |        50% |                125 |
+|      2 - 25–34 |   Gj.snitt |  101.7421066595914 |
+|      2 - 25–34 |        50% |                 90 |
+|      3 - 35–44 |   Gj.snitt | 123.21857885615252 |
+|      3 - 35–44 |        50% |                117 |
+|      4 - 45–66 |   Gj.snitt | 133.95162310589723 |
+|      4 - 45–66 |        50% |                127 |
+|      5 - 67–79 |   Gj.snitt | 124.58161774131521 |
+|      5 - 67–79 |        50% |                113 |
+| 6 - 80 og over |   Gj.snitt | 112.37802212582804 |
+| 6 - 80 og over |        50% |                100 |
+|     9 - Ukjent |   Gj.snitt | 110.04046242774567 |
+|     9 - Ukjent |        50% |              98.56 |
+|          Total |   Gj.snitt | 125.93082424060597 |
+|          Total |        50% |                119 |
+
+
+
+### C1. Kvinner 25–44 år: eie eller leie etter om de fikk barn 2021–2023 (radprosent)
+tabulate nybakt eie if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+|                     nybakt |          1 - Eier |          2 - Leier |         9 - Ukjent | Total |
+|----------------------------+-------------------+--------------------+--------------------+-------|
+| 0 - Ingen fødsel 2021–2023 | 75.31970329407386 | 22.065509265413553 |  2.598835508999548 |   100 |
+|    1 - Fikk barn 2021–2023 | 83.33917046079952 | 15.460049031870716 | 1.1557512383048982 |   100 |
+|                      Total | 77.00993676603433 | 20.693892985441483 | 2.2909182580197895 |   100 |
+
+
+
+### C2. Kvinner 25–44 år: boligtype etter om de fikk barn 2021–2023 (radprosent)
+tabulate nybakt boligtype if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+|                     nybakt |       1 - Enebolig | 2 - Tomannsbolig, rekkehus o.l. | 3 - Store boligbygg | 4 - Bofellesskap og andre |         9 - Ukjent | Total |
+|----------------------------+--------------------+---------------------------------+---------------------+---------------------------+--------------------+-------|
+| 0 - Ingen fødsel 2021–2023 |  42.51854412038391 |              27.264509611038736 |  24.111344481961023 |        3.4908143461037406 |  2.598835508999548 |   100 |
+|    1 - Fikk barn 2021–2023 |  41.77715515084805 |               34.90768999849902 |   20.03302146395157 |        2.0563366188022214 | 1.1557512383048982 |   100 |
+|                      Total | 42.375160185710385 |              28.875443793197622 |  23.266317934497174 |         3.184807041868868 | 2.2909182580197895 |   100 |
+
+
+
+### C3. Kvinner 25–44 år: trangboddhet etter om de fikk barn 2021–2023 (radprosent)
+tabulate nybakt trang if kjonn == '2' & alder >= 25 & alder <= 44, missing rowpct
+|                     nybakt |      1 - Trangbodd | 2 - Ikke trangbodd |         9 - Ukjent | Total |
+|----------------------------+--------------------+--------------------+--------------------+-------|
+| 0 - Ingen fødsel 2021–2023 | 10.292983808789515 |  85.49304761651557 |  4.216627229947092 |   100 |
+|    1 - Fikk barn 2021–2023 | 19.602741782158404 |  78.07074598489018 | 2.2814829639265524 |   100 |
+|                      Total | 12.248692254364403 |  83.95726980525619 |  3.808743513791727 |   100 |
+
+
+
+### C4. Mødre som fikk barn 2021–2023: eie eller leie etter innvandringsbakgrunn (radprosent)
+tabulate invgr eie if nybakt == '1', missing rowpct
+|               invgr |          1 - Eier |          2 - Leier |          9 - Ukjent | Total |
+|---------------------+-------------------+--------------------+---------------------+-------|
+|      1 - Innvandrer | 65.68142303062726 | 31.697204761267887 |  2.7283669921091347 |   100 |
+| 2 - Ikke innvandrer | 91.80575485235254 | 7.8317347632354055 | 0.35495808473680235 |   100 |
+|               Total |  82.3790458733298 | 16.453620182335634 |  1.2010998022285466 |   100 |
+
+
+
+### C5. Mødre som fikk barn 2021–2023: trangboddhet etter innvandringsbakgrunn (radprosent)
+tabulate invgr trang if nybakt == '1', missing rowpct
+|               invgr |      1 - Trangbodd | 2 - Ikke trangbodd |         9 - Ukjent | Total |
+|---------------------+--------------------+--------------------+--------------------+-------|
+|      1 - Innvandrer |   35.8700013374348 | 60.117694262404704 |  4.079176140163167 |   100 |
+| 2 - Ikke innvandrer | 10.996148327165622 |  87.71996072804168 | 1.2461294464164339 |   100 |
+|               Total |  19.97009309729391 |   77.6904153200521 |  2.271959866866046 |   100 |
+
+

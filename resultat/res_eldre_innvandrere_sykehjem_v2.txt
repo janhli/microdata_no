@@ -1,0 +1,108 @@
+// Resultat, andre kjøring 2026-11-30 (no.ssb.fdb:60, anonymisering v2), skript v2.
+// Prosenter avrundet til én desimal, oddsratioer til to. «-» = celle 1–4 / skjult.
+// NB: Tabell 4, 5, 7, 8 og 10 (treveis) viste aldersfordeling innen Ja/Nei, ikke andel Ja.
+//     Rettet i v3. Tallene der er tatt med under, men leses som fordeling på kolonnene.
+
+## 0a. Boform etter aldersgruppe, alle 67+ (radprosent)
+aldgr; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner; 9 Ukjent
+67–74; 0.5; 0.2; 0.6; 10.9; 26.7; 61.1; 0.0
+75–79; 0.8; 0.4; 0.8; 8.4; 31.1; 58.5; 0.0
+80–84; 1.4; 0.7; 1.3; 8.5; 38.7; 49.3; 0.0
+85–89; 3.4; 1.5; 2.8; 8.7; 48.5; 35.1; -
+90+;   9.5; 3.3; 5.4; 8.6; 56.2; 16.9; 0.0
+Total; 1.4; 0.6; 1.2; 9.6; 32.8; 54.3; 0.0
+
+## 0b. Antall med institusjon (bred)
+aldgr; Nei; Ja; Total
+67–74; 426207; 3195; 429397
+75–79; 226920; 2667; 229587
+80–84; 132603; 2886; 135492
+85–89; 71499; 3757; 75259
+90+; 39883; 5858; 45733
+Total; 897116; 18353; 915465
+
+## 0c. Kom 2022–2023: boform (radprosent)
+nyank; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner; 9 Ukjent
+Øvrige; 1.4; 0.6; 1.2; 9.5; 32.9; 54.5; 0.0
+Kom 2022–2023; 9.6; 1.6; 2.5; 38.9; 24.7; 22.4; 0.5
+
+lgr; Øvrige; Kom 2022–2023
+Ikke innv.; 856371; -
+Norden; 11846; 42
+Vest-Europa mv.; 13020; 140
+Øst-Europa; 10066; 3293
+Asia; 14724; 323
+Afrika; 3491; 27
+Latin-Am./uoppg.; 2073; 43
+
+## 1. Antall etter landgruppe og alder (uten kom 2022–2023)
+lgr; 67–74; 75–79; 80–84; 85–89; 90+; Total
+Ikke innv.; 395397; 217192; 128480; 71686; 43622; 856370
+Norden; 5302; 3024; 1847; 1051; 623; 11843
+Vest-Europa mv.; 6256; 3165; 2007; 958; 635; 13019
+Øst-Europa; 6736; 1589; 924; 551; 269; 10069
+Asia; 9537; 2861; 1356; 593; 389; 14728
+Afrika; 2199; 664; 337; 183; 106; 3490
+Latin-Am./uoppg.; 1334; 405; 209; 78; 52; 2072
+
+## 2. Boform 67–79 år (radprosent)
+lgr; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner
+Ikke innv.; 0.5; 0.3; 0.6; 9.0; 28.3; 61.2
+Norden; 0.7; 0.4; 0.7; 10.0; 30.6; 57.8
+Vest-Europa mv.; 0.3; 0.2; 0.5; 14.3; 27.0; 57.6
+Øst-Europa; 0.9; 0.3; 1.3; 23.6; 32.0; 41.8
+Asia; 0.7; 0.5; 1.0; 33.5; 22.4; 41.9
+Afrika; 1.0; 1.2; 1.6; 33.0; 31.6; 31.0
+Latin-Am./uoppg.; 0.6; 0.3; 0.9; 19.9; 32.2; 45.7
+
+## 3. Boform 80+ (radprosent) – hovedtabell
+lgr; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner
+Ikke innv.; 3.5; 1.4; 2.5; 8.1; 44.8; 39.7
+Norden; 2.5; 1.2; 2.4; 7.4; 49.0; 37.5
+Vest-Europa mv.; 3.2; 1.2; 1.7; 9.7; 44.7; 39.5
+Øst-Europa; 3.4; 2.0; 1.4; 22.5; 42.6; 28.5
+Asia; 1.9; 1.1; 1.8; 33.0; 33.1; 28.2
+Afrika; 2.4; 1.4; 2.4; 28.5; 35.7; 28.5
+Latin-Am./uoppg.; 2.7; -; 1.8; 22.0; 45.8; 26.5
+
+## 6. Siste leveår: boform blant 75+ som døde 2024–2025 (radprosent)
+lgr; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner
+Ikke innv.; 9.3; 2.8; 4.3; 8.5; 41.6; 33.4
+Norden; 7.2; 2.3; 4.7; 7.3; 43.4; 35.5
+Vest-Europa mv.; 9.1; 3.1; 3.4; 11.2; 40.3; 35.1
+Øst-Europa; 8.2; 2.5; -; 19.1; 36.3; 34.7
+Asia; 3.8; 2.4; 4.7; 31.7; 25.9; 31.9
+Afrika; 7.2; -; -; 23.4; 29.7; 39.6
+Latin-Am./uoppg.; 14.0; -; -; 14.0; 35.1; 29.8
+
+## 9. Innvandrere 67+ (kom før 2022): boform etter botid (radprosent)
+botgr; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner
+Under 10 år; 0.9; 0.8; 1.6; 33.6; 32.4; 31.2
+10–19 år; 1.5; 0.8; 1.8; 25.2; 35.1; 35.4
+20–29 år; 1.1; 0.9; 1.4; 22.8; 33.8; 40.0
+30+ år; 1.1; 0.6; 1.0; 19.5; 30.2; 47.7
+
+## 11. Innvandrere 67+ (kom før 2022): boform etter innvandringsgrunn (radprosent)
+grunn; 0 Inst.; 1 Sykehjemsbygg; 2 Bo-/servicesenter; 3 Med barn; 4 Alene; 5 Partner
+ARB; 1.1; 0.5; 1.4; 25.3; 34.4; 37.2
+FAM; 0.9; 0.8; 1.4; 26.3; 32.7; 38.0
+FLU; 1.2; 1.0; 1.8; 28.9; 30.5; 36.5
+UKJ (før 1990); 1.1; 0.6; 1.0; 18.4; 30.8; 48.1
+(ANN og UTD for små)
+
+## 12. Logit institusjon (bred), 75+ (oddsratio). N = 484 844, pseudo R2 0,20, 17 iterasjoner.
+Norden 0.88 (p 0.10); Vest-Europa mv. 0.90 (p 0.17); Øst-Europa 1.16 (p 0.13); Asia 0.97 (p 0.76);
+Afrika 1.77 (p 0.0002); Latin-Am. 0.89 (p 0.63).
+80–84 1.55; 85–89 2.76; 90+ 4.88; kvinne 1.51; enke 5.69; skilt 7.86; ugift 10.44; dod2 4.27.
+sivgr 'Ukjent': OR 0, KI til Infinity (nesten ingen enheter etter at nyankomne er tatt ut). Tas ut i v3.
+
+## 13. Marginaleffekter (andel)
+Norden -0.0035; Vest-Europa -0.0030; Øst-Europa +0.0041; Asia -0.0008; Afrika +0.0155 (p 0.0002);
+Latin-Am. -0.0033.
+
+## 14. Logit institusjon (smal), 75+ (oddsratio). 35 iterasjoner (pga. sivgr 'Ukjent').
+Norden 0.81 (p 0.03); Vest-Europa 0.92; Øst-Europa 1.07; Asia 0.90; Afrika 1.51 (p 0.03); Latin-Am. 0.85.
+
+## 15. Logit institusjon (bred), innvandrere 75+ kom før 2022 (oddsratio). N = 23 868, 35 iterasjoner.
+Botid (ref. under 10 år): 10–19 år 3.23 (p 0.001); 20–29 år 3.36 (p 0.001); 30+ år 2.78 (p 0.003).
+Øst-Europa 1.26 (p 0.08); Afrika 1.73 (p 0.002); øvrige landgrupper ~1.
