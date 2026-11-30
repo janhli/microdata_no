@@ -1,0 +1,142 @@
+Resultat: eldre_innvandrere_levekar.txt (H7, v1), kjørt 2026-11-30, no.ssb.fdb:60.
+Avrundet fra utskriften. Prosent er radprosent. Støylagt av microdata.no.
+Populasjon etter kontrollene: bosatte 67+ 1.1.2024 i privathusholdning, uten innvandrere som kom 2022+.
+
+## 0a. Privathusholdning (antall, inkl. 2022+): ikke priv. / priv. / total
+Ikke innv.; 11 803; 844 567; 856 368
+Norden; 144; 11 741; 11 884
+Vest-Europa mv.; 140; 13 018; 13 158
+Øst-Europa; 486; 12 872; 13 359
+Asia; 141; 14 911; 15 047
+Afrika; 52; 3 470; 3 521
+Latin-Am./uoppg.; 19; 2 103; 2 118
+Total; 12 780; 902 689; 915 459
+
+## 0b. Lavinntekt etter privathusholdning: ikke lav / lav / ukjent
+Ikke priv.; -; -; 12 779
+Priv.; 810 383; 90 692; 1 614
+
+## 1. Antall i populasjonen: 67–74; 75–79; 80–84; 85–89; 90+; total
+Ikke innv.; 393 690; 215 588; 126 647; 69 216; 39 422; 844 568
+Norden; 5 277; 2 994; 1 821; 1 023; 576; 11 695
+Vest-Europa mv.; 6 243; 3 144; 1 982; 928; 578; 12 883
+Øst-Europa; 6 684; 1 574; 910; 529; 247; 9 943
+Asia; 9 482; 2 827; 1 335; 580; 375; 14 599
+Afrika; 2 183; 654; 333; 178; 100; 3 443
+Latin-Am./uoppg.; 1 326; 404; 211; 71; 41; 2 061
+Total; 424 880; 227 188; 133 240; 72 531; 41 361; 899 193
+
+## 2–3. Boform (%): alene; par o.a.; med voksne barn/flerfamilie
+lgr; 67–79 år; 80+
+Ikke innv.; 29.2 / 61.7 / 9.1; 49.9 / 41.7 / 8.4
+Norden; 31.6 / 58.5 / 10.0; 53.6 / 38.9 / 7.5
+Vest-Europa mv.; 27.7 / 58.0 / 14.4; 48.8 / 41.1 / 10.2
+Øst-Europa; 33.4 / 42.5 / 24.0; 46.9 / 30.2 / 23.3
+Asia; 23.4 / 42.8 / 33.9; 36.0 / 29.9 / 33.9
+Afrika; 34.0 / 32.3 / 33.7; 39.3 / 29.3 / 29.8
+Latin-Am./uoppg.; 33.7 / 46.4 / 20.4; 50.8 / 28.1 / 21.4
+
+## 4. Aleneboende (%): menn; kvinner
+Ikke innv.; 25.2; 43.6
+Norden; 28.1; 45.3
+Vest-Europa mv.; 24.4; 42.7
+Øst-Europa; 26.1; 42.9
+Asia; 17.0; 32.5
+Afrika; 28.3; 45.2
+Latin-Am./uoppg.; 30.1; 40.7
+
+## 5–6. Lavinntekt EU-60, 2023 (%): alle; aleneboende; par o.a.; med voksne barn
+Ikke innv.; 8.7; 22.2; 1.1; 4.0
+Norden; 8.4; 17.5; 2.1; 6.1
+Vest-Europa mv.; 16.9; 28.6; 10.4; 13.9
+Øst-Europa; 41.4; 60.3; 33.1; 27.2
+Asia; 34.9; 61.9; 32.0; 18.2
+Afrika; 41.4; 64.5; 32.8; 25.7
+Latin-Am./uoppg.; 28.1; 50.1; 16.6; 15.5
+Total; 9.8
+Ukjent lavinntekt: 0.0 % blant ikke-innvandrere, 2–4 % blant innvandrere fra Øst-Europa, Asia og Afrika
+(6–8 % blant de aleneboende).
+
+## 7. Median inntekt etter skatt per forbruksenhet (kr): alene; par o.a.; med voksne barn; alle
+Ikke innv.; 341 000; 471 000; 500 000; 432 000
+Norden; 368 000; 498 000; 501 000; 454 000
+Vest-Europa mv.; 345 000; 475 000; 466 000; 431 000
+Øst-Europa; 258 000; 361 000; 380 000; 319 000
+Asia; 265 000; 345 000; 413 000; 342 000
+Afrika; 265 000; 365 000; 377 000; 319 000
+Latin-Am./uoppg.; 285 000; 406 000; 413 000; 357 000
+
+## 8. Supplerende stønad (%); mottar ikke alderspensjon (%)
+Ikke innv.; 0.01; 3.2
+Norden; 0.06; 8.5
+Vest-Europa mv.; 0.3; 11.9
+Øst-Europa; 9.8; 16.5
+Asia; 8.0; 13.8
+Afrika; 12.0; 18.7
+Latin-Am./uoppg.; 3.1; 12.6
+Total; 0.3; 3.8
+
+## 9. Innvandrere etter botid (%): suppl. stønad; ikke alderspensjon; lavinntekt; ukjent lavinntekt
+Under 10 år; 8.3; 71.2; 45.2; 12.8
+10–19 år; 11.7; 29.8; 53.3; 4.7
+20–29 år; 13.9; 15.5; 45.4; 3.2
+30–39 år; 7.3; 10.3; 33.4; 1.3
+40 år+; 0.2; 6.0; 12.5; 0.5
+Total; 4.9; 13.0; 26.3; 1.9
+
+## 10. Supplerende stønad etter innvandringsgrunn (%)
+FLU 23.4; FAM 9.2; ANN 3.6; ARB 3.3; UTD -; UKJ (kom før 1990) 0.9
+
+## 11–12. Trangbodd (%): alle; alene; par o.a.; med voksne barn
+Ikke innv.; 0.8; 0.4; 0.4; 4.8
+Norden; 1.1; 0.8; 0.5; 5.6
+Vest-Europa mv.; 2.2; 1.0; 0.8; 10.7
+Øst-Europa; 6.4; 2.1; 2.6; 19.2
+Asia; 9.2; 2.1; 3.1; 21.8
+Afrika; 12.4; 3.0; 7.8; 27.3
+Latin-Am./uoppg.; 6.1; 2.0; 2.4; 19.8
+Uoppgitt / ikke koblet: 1.5 % (ikke innv.) til 6–8 % (Øst-Europa, Asia, Afrika)
+
+## 13. Eie/leie (%): eier; leier; statistisk koblet; ukjent
+Ikke innv.; 84.6; 10.4; 4.6; 0.3
+Norden; 79.4; 12.7; 6.8; 1.1
+Vest-Europa mv.; 79.9; 11.0; 7.5; 1.6
+Øst-Europa; 57.0; 20.6; 18.1; 4.2
+Asia; 64.7; 17.5; 12.0; 5.7
+Afrika; 45.9; 33.1; 14.6; 6.4
+Latin-Am./uoppg.; 65.7; 17.8; 12.2; 4.1
+
+## 14. Aleneboende med lavinntekt (%): 67–79; 80+
+Ikke innv.; 5.2; 14.5
+Norden; 5.6; 9.4
+Vest-Europa mv.; 8.0; 13.5
+Øst-Europa; 20.3; 27.0
+Asia; 14.5; 22.1
+Afrika; 22.4; 23.0
+Latin-Am./uoppg.; 16.1; 27.2
+Total; 8.1
+
+## 15–16. Logit lavinntekt, alle (OR, alle p < 0,001). N = 897 908.
+lgr; med boform (15); uten boform (16)
+Norden; 0.86; 0.86
+Vest-Europa mv.; 2.76; 2.61
+Øst-Europa; 16.7; 14.4
+Asia; 15.1; 11.7
+Afrika; 17.5; 17.0
+Latin-Am./uoppg.; 6.7; 5.4
+Pseudo R2 0.24 (15) og 0.19 (16). Boform (15): par 0.077, med voksne barn 0.143 (ref. aleneboende).
+Kvinne 1.65. Alder øker jevnt til 3.5 for 90+.
+
+## 17. Logit aleneboende (OR). N = 899 133, pseudo R2 0.60.
+Norden 0.99 (ns); Vest-Europa 1.05 (ns); Øst-Europa 0.99 (ns); Asia 0.50 (p < 0,001);
+Afrika 1.38 (p < 0,001); Latin-Am. 0.82 (p 0.003). Sivilstand: enke 410, skilt 243, ugift 294 (ref. gift).
+
+## 18. Logit supplerende stønad, bare innvandrere (OR). N = 54 532, 11 iterasjoner.
+Botid (ref. under 10 år): 10–19 år 1.54; 20–29 år 1.89; 30–39 år 0.99 (ns); 40+ år 0.04.
+Landgruppe (ref. Norden): Vest-Europa 3.6; Øst-Europa 44; Asia 49; Afrika 71; Latin-Am. 19.
+Boform (ref. alene): par 0.55; med voksne barn 0.56. Alder: 2.6–4.0 for 75–89, 2.4 for 90+.
+
+## 19. Logit lavinntekt, bare innvandrere (OR). N = 53 504.
+Botid (ref. under 10 år): 10–19 år 0.97 (ns); 20–29 år 0.62; 30–39 år 0.35; 40+ år 0.10.
+Landgruppe (ref. Norden): Vest-Europa 2.6; Øst-Europa 6.2; Asia 8.0; Afrika 8.6; Latin-Am. 4.5.
+Boform (ref. alene): par 0.18; med voksne barn 0.11. Kvinne 0.99 (ns).

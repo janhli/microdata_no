@@ -292,6 +292,34 @@ Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
   trangbodd og eie/leie (1.1.2024). Logit for lavinntekt med og uten boform (skjuler det å bo med
   voksne barn lav egen inntekt?), aleneboende, og supplerende stønad etter botid.
 
+### H7 – resultat første kjøring (2026-11-30)
+
+Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_levekar.txt` (avrundet). 899 000 bosatte 67+
+i privathusholdning, hvorav 55 000 innvandrere (uten dem som kom 2022+).
+
+- **Lavinntekt er hovedfunnet:** 41 % av eldre innvandrere fra Øst-Europa og Afrika og 35 % fra Asia har
+  lavinntekt (EU-60), mot 8,7 % av ikke-innvandrerne. Med samme alder, kjønn, sivilstand og boform er
+  oddsratioen 15–17. Innvandrere fra Norden ligger likt med ikke-innvandrerne.
+- **Aleneboende er mest utsatt:** 60–65 % av de aleneboende fra Øst-Europa, Asia og Afrika har
+  lavinntekt, mot 22 % av aleneboende ikke-innvandrere. Blant 80+ er 22–27 % av disse gruppene
+  aleneboende med lavinntekt, mot 14,5 %.
+- **Det å bo med barna skjuler noe av forskjellen:** For Asia øker oddsratioen fra 11,7 til 15,1 når
+  boform er med, og for Øst-Europa fra 14,4 til 16,7. For Afrika er den uendret (17). Blant asiatiske
+  innvandrere som bor med voksne barn, har 18 % lavinntekt, mot 62 % av dem som bor alene.
+- **Botid:** Lavinntekt faller fra 45–53 % ved under 20 års botid til 12,5 % ved 40+ (OR 0,10).
+  Supplerende stønad er hyppigst ved 20–29 års botid (14 %). Flyktninger har 23 %.
+- **Kort botid gir verken pensjon eller stønad:** 71 % av innvandrerne med under 10 års botid mottar ikke
+  alderspensjon, og bare 8 % har supplerende stønad. De fleste av dem bor trolig med barna. Det
+  kan henge sammen med forsørgelseskravet ved familiegjenforening (ikke kontrollert). 13 % mangler
+  lavinntektsstatus.
+- **Trangbodd:** 9–12 % av eldre fra Asia og Afrika, mot 0,8 %. Nesten bare de som bor med voksne
+  barn (20–27 %).
+- **Leie:** 33 % av eldre fra Afrika og 18–21 % fra Asia og Øst-Europa leier, mot 10 %.
+- **Aleneboende:** Med samme sivilstand bor asiatiske eldre sjeldnere alene (OR 0,50), afrikanske
+  oftere (OR 1,38). De andre gruppene er som ikke-innvandrerne.
+- **Forbehold:** Lavinntekt tar ikke hensyn til formue. Ikke-innvandrere eier oftere bolig, så
+  forskjellen i økonomisk handlingsrom er trolig enda større.
+
 ## H8. Hvem gir omsorgen?
 
 - Andel innvandrere blant sykepleiere, helsefagarbeidere og pleiemedarbeidere (STYRK08 2221, 5321,
