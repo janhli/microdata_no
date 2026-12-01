@@ -1,0 +1,143 @@
+Resultat: eldre_innvandrere_omsorgsyrker.txt (H8, v1.1), kjørt 2026-12-01, no.ssb.fdb:60.
+Avrundet fra utskriften. Sysselsatte 16. november, yrke og arbeidssted i hovedarbeidsforholdet.
+Innv. = innvandrere, Nfb. = norskfødte med innvandrerforeldre. Støylagt av microdata.no.
+Ingen sysselsatte fikk «ukjent yrke» (gruppe 8 forekommer ikke i tabellene).
+
+## 1–2. Sysselsatte 2025: antall i alt; antall innv.; % innv.; % nfb.
+Leger; 24 910; 5 607; 22.5; 5.1
+Sykepleiere og jordmødre; 92 503; 13 408; 14.5; 1.1
+Vernepleiere; 22 455; 2 068; 9.2; 1.8
+Helsefagarbeidere; 94 243; 24 956; 26.5; 1.6
+Andre pleie- og omsorgsarbeidere; 84 187; 21 195; 25.2; 3.1
+Andre helseyrker; 63 938; 9 931; 15.5; 2.9
+Alle andre yrker; 2 490 608; 488 635; 19.6; 2.0
+I alt; 2 872 855; 565 811; 19.7; 2.0
+
+## 3. Innvandrere i hvert yrke etter landgruppe, 2025 (%): Norden; Vest-Europa mv.; Øst-Europa; Asia; Afrika; Latin-Am.
+Leger; 13.9; 24.2; 29.2; 25.2; 5.2; 2.4
+Sykepleiere; 14.2; 13.5; 29.3; 26.8; 13.8; 2.6
+Vernepleiere; 11.0; 10.7; 23.9; 24.6; 26.4; 3.7
+Helsefagarbeidere; 4.7; 4.3; 18.7; 36.4; 32.1; 3.8
+Andre pleie/omsorg; 4.0; 6.2; 25.6; 32.4; 27.8; 4.0
+Andre helseyrker; 12.7; 15.8; 25.9; 33.9; 8.9; 2.8
+Alle andre yrker; 7.9; 13.7; 40.5; 25.7; 8.8; 3.4
+
+## 4. Største land, innvandrere som er sykepleiere/jordmødre 2025 (antall)
+Filippinene 1 414; Polen 1 012; Sverige 942; Litauen 721; Spania 616; Tyskland 528; Eritrea 426;
+Danmark 410; Finland 409; Somalia 380; Iran 361; Romania 351; Russland 348; Afghanistan 301; Etiopia 247
+
+## 5. Største land, innvandrere i pleie- og omsorgsyrkene (helsefagarbeidere og andre) 2025 (antall)
+Eritrea 4 913; Filippinene 4 620; Somalia 2 981; Polen 2 166; Thailand 1 973; Ukraina 1 792;
+Afghanistan 1 743; Syria 1 689; Etiopia 1 677; Sverige 1 174; Russland 1 122; Serbia 1 023; Irak 1 005;
+Iran 987; Litauen 983
+
+## 6. Innvandrere etter botid, 2025 (%): under 5; 5–9; 10–19; 20+
+Leger; 12.8; 12.6; 30.0; 44.8
+Sykepleiere; 11.3; 11.0; 39.6; 38.1
+Vernepleiere; 3.8; 9.0; 40.5; 47.0
+Helsefagarbeidere; 3.7; 15.0; 50.3; 31.1
+Andre pleie/omsorg; 14.7; 20.3; 44.5; 20.5
+Andre helseyrker; 10.8; 14.3; 35.5; 39.4
+Alle andre yrker; 21.1; 16.5; 39.2; 23.2
+
+## 7. Andel 55 år og over, 2025 (%): ikke innvandrere; innvandrere
+Leger; 16.3; 24.8
+Sykepleiere; 22.8; 19.0
+Vernepleiere; 18.3; 14.9
+Helsefagarbeidere; 34.6; 15.8
+Andre pleie/omsorg; 20.2; 10.9 (ikke-innvandrere: 59.8 % under 35 år)
+Andre helseyrker; 20.9; 14.7
+
+## 8. Andel kvinner, 2025 (%): ikke innvandrere; innvandrere
+Leger 60.1; 53.4 / Sykepleiere 91.2; 82.0 / Vernepleiere 76.0; 63.8 / Helsefagarbeidere 84.4; 76.4 /
+Andre pleie/omsorg 76.2; 77.1 / Andre helseyrker 76.1; 71.4
+
+## 9–10. Andel innvandrere etter fylke (arbeidssted), 2025 (%): pleie- og omsorgsyrkene; sykepleiere
+Oslo; 40.8; 22.8
+Akershus; 38.5; 25.4
+Buskerud; 31.0; 19.1
+Østfold; 28.5; 17.9
+Finnmark; 27.8; 16.8
+Vestfold; 26.2; 13.5
+Rogaland; 24.4; 12.5
+Agder; 23.7; 9.5
+Telemark; 23.5; 13.2
+Møre og Romsdal; 22.8; 10.2
+Vestland; 21.1; 9.9
+Troms; 19.1; 12.9
+Nordland; 18.4; 8.5
+Innlandet; 18.1; 10.2
+Trøndelag; 18.0; 8.5
+Hele landet; 25.9; 14.5
+(Tabell 10 har også Svalbard og en kode 23 uten navn, med svært få personer og prosent over 100 pga. støy.)
+
+## 11. Akershus (arbeidssted), 2025: % innv.; % nfb.
+Leger; 25.9; 10.1
+Sykepleiere; 25.5; 2.8
+Vernepleiere; 14.0; 4.0
+Helsefagarbeidere; 40.0; 2.5
+Andre pleie/omsorg; 36.4; 7.0
+Andre helseyrker; 20.9; 5.5
+Alle andre yrker; 25.8; 3.1
+
+## 12. Pleie- og omsorgsyrkene etter arbeidskommune i Akershus, 2025: antall i alt; % innv.
+Bærum; 3 291; 51.2
+Asker; 2 756; 40.5
+Lillestrøm; 1 900; 41.3
+Lørenskog; 1 493; 36.1 (+ 11.3 % nfb.)
+Nordre Follo; 1 261; 44.7
+Ullensaker; 960; 39.4
+Eidsvoll; 800; 30.3
+Nes; 665; 23.3
+Vestby; 661; 31.3
+Ås; 606; 32.0
+Nesodden; 593; 35.6
+Nittedal; 550; 26.7
+Frogn; 517; 29.4
+Aurskog-Høland; 400; 21.3
+Nannestad; 300; 29.0
+Lunner; 254; 24.0
+Rælingen; 245; 49.4
+Enebakk; 204; 33.8
+Jevnaker; 197; 20.3
+Hurdal; 166; 21.7
+Gjerdrum; 139; 20.1
+Akershus; 17 941; 38.5
+
+## 13. Innvandrere i helse- og omsorgsyrkene i Akershus etter landgruppe (%): Norden; Vest-Europa; Øst-Europa; Asia; Afrika; Latin-Am.
+Leger; 13.7; 19.6; 24.0; 35.1; 4.3; 2.5
+Sykepleiere; 12.7; 9.4; 23.6; 36.0; 16.1; 1.8
+Helsefagarbeidere; 3.9; 3.2; 18.9; 39.0; 32.0; 3.0
+Andre pleie/omsorg; 3.8; 4.2; 22.0; 35.9; 31.2; 2.9
+
+## U1–U5 og tabell 2. Andel innvandrere etter yrke, 2015–2025 (%)
+Yrke; 2015; 2017; 2019; 2021; 2023; 2025
+Leger; 22.2; 22.2; 22.2; 22.0; 22.5; 22.5
+Sykepleiere; 11.0; 11.3; 11.8; 12.3; 13.3; 14.5
+Vernepleiere; 5.9; 6.7; 7.1; 7.3; 8.1; 9.2
+Helsefagarbeidere; 14.3; 16.5; 18.7; 21.3; 24.0; 26.5
+Andre pleie/omsorg; 18.3; 19.5; 21.0; 22.0; 23.9; 25.2
+Andre helseyrker; 11.8; 12.5; 13.1; 13.9; 14.8; 15.5
+Alle andre yrker; 14.8; 15.7; 16.7; 17.6; 18.9; 19.6
+
+## U6 og tabell 1. Antall 2015 → 2025: ikke innvandrere (øvrige); innvandrere
+Leger; 13 445 → 18 031; 3 978 → 5 607
+Sykepleiere; 73 236 → 78 049; 9 065 → 13 408
+Vernepleiere; 13 913 → 19 983; 877 → 2 068
+Helsefagarbeidere; 77 626 → 67 815 (−9 800); 13 003 → 24 956 (+12 000)
+Andre pleie/omsorg; 58 452 → 60 362; 13 303 → 21 195
+Andre helseyrker; 46 145 → 52 176; 6 255 → 9 931
+(«Øvrige» omfatter ikke norskfødte med innvandrerforeldre, som står for seg i utskriften.)
+
+## E1–E2. Eldreomsorg og sykehus, november 2019 (% innvandrere)
+Yrke; eldreomsorg; sykehus
+Leger; 31.9; 20.1
+Sykepleiere; 17.7; 8.9
+Vernepleiere; 7.4; 3.0
+Helsefagarbeidere; 21.1; 10.8
+Andre pleie/omsorg; 24.2; 13.4
+Andre helseyrker; 10.3; 10.4
+Alle sysselsatte i næringen; 19.7 (32 428 av 164 434); 11.9
+Alle andre næringer: 16.5
+Eldreomsorg = sykehjem, aldershjem, bofellesskap for eldre og funksjonshemmede, hjemmesykepleie,
+hjemmehjelp og dagsentre (næringskoder 87.101–102, 87.301–303, 86.901, 88.101–102).

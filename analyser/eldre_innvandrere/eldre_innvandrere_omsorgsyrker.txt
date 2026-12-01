@@ -1,0 +1,324 @@
+// =====================================================================
+// Hvem gir omsorgen? Innvandrere i helse- og omsorgsyrker – hele landet og Akershus
+// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H8)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Hvor stor del av sykepleierne, helsefagarbeiderne og pleiemedarbeiderne er
+// innvandrere, hvor kommer de fra, og hvordan har det utviklet seg siden 2015? H6 viste at antallet
+// eldre (også eldre innvandrere) vokser raskt. H8 viser hvem som skal gi omsorgen.
+//
+// Populasjon: sysselsatte (lønnstakere og selvstendige) i registerbasert sysselsettingsstatistikk,
+// 16. november. Yrke og arbeidssted gjelder hovedarbeidsforholdet (høyest avtalt arbeidstid).
+// Hovedår: 2025. Utvikling: 2015, 2017, 2019, 2021, 2023 og 2025.
+// Akershus er arbeidssted i fylke 32 (dagens fylke, Gran hører til Innlandet).
+//
+// Yrkesgrupper (STYRK08):
+//   1 Leger (2211, 2212)
+//   2 Sykepleiere og jordmødre (2221 spesialsykepleiere, 2222 jordmødre, 2223 sykepleiere)
+//   3 Vernepleiere (2224)
+//   4 Helsefagarbeidere (5321)
+//   5 Andre pleie- og omsorgsarbeidere (5322 hjemmehjelpere, 5329 andre pleiemedarbeidere)
+//   6 Andre helseyrker (tannleger, farmasøyter, fysio- og ergoterapeuter, psykologer, radiografer,
+//     bioingeniører, ambulansepersonell, helsesekretærer o.a.)
+//   8 Ukjent yrke, 9 Alle andre yrker
+//
+// Næring finnes bare til 2019. Eldreomsorg (sykehjem, bofellesskap for eldre, hjemmesykepleie,
+// hjemmehjelp) kan derfor bare skilles ut for 2019 (tabell E1–E2).
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   REGSYS_ARB_ARBMARK_STATUS, REGSYS_ARB_YRKE_STYRK08, REGSYS_ARB_ARBKOMM, REGSYS_VIRK_NACE1_SN07,
+//   BEFOLKNING_INVKAT, BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_KJOENN,
+//   BEFOLKNING_FOEDSELS_AAR_MND
+//
+// Laget 2026-12-01, v1. Landgrupper som i de andre skriptene om eldre innvandrere.
+// v1.1 samme dag: rowsort() med parenteser i tabell 4–5 (uten parenteser stoppet skriptet der).
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// =====================================================================
+// 1. Sysselsatte november 2025
+// =====================================================================
+create-dataset syss25
+
+// Kodelister brukt i flere datasett
+define-labels yrkesgrtxt 1 'Leger' 2 'Sykepleiere og jordmødre' 3 'Vernepleiere' 4 'Helsefagarbeidere' 5 'Andre pleie- og omsorgsarbeidere' 6 'Andre helseyrker' 8 'Ukjent yrke' 9 'Alle andre yrker'
+define-labels innv3txt 0 'Øvrige' 1 'Innvandrere' 2 'Norskfødte med innvandrerforeldre'
+define-labels lgrtxt 1 'Norden' 2 'Vest-Europa, N-Amerika, Oseania' 3 'Øst-Europa' 4 'Asia med Tyrkia' 5 'Afrika' 6 'Latin-Amerika, uoppgitt'
+define-labels botgrtxt 1 'Under 5 år' 2 '5–9 år' 3 '10–19 år' 4 '20 år og mer' 9 'Ukjent'
+define-labels a3txt 1 'Under 35 år' 2 '35–54 år' 3 '55 år og over'
+define-labels innvtxt 0 'Ikke innvandrer' 1 'Innvandrer'
+define-labels fylketxt '03' 'Oslo' '11' 'Rogaland' '15' 'Møre og Romsdal' '18' 'Nordland' '31' 'Østfold' '32' 'Akershus' '33' 'Buskerud' '34' 'Innlandet' '39' 'Vestfold' '40' 'Telemark' '42' 'Agder' '46' 'Vestland' '50' 'Trøndelag' '55' 'Troms' '56' 'Finnmark' '21' 'Svalbard' '99' 'Uoppgitt'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_ARBMARK_STATUS
+import fdb/REGSYS_ARB_ARBMARK_STATUS 2025-11-16 as ams
+// Sysselsatt = lønnstaker (1) eller selvstendig (2)
+keep if inlist(ams, '1', '2')
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_YRKE_STYRK08
+import fdb/REGSYS_ARB_YRKE_STYRK08 2025-11-16 as yrke
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_ARBKOMM
+import fdb/REGSYS_ARB_ARBKOMM 2025-11-16 as arbkomm
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as land
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+
+// Yrkesgrupper. Ukjent yrke (manglende eller XXXX) får egen kode.
+generate yrkesgr = 9
+replace yrkesgr = 8 if sysmiss(yrke)
+replace yrkesgr = 8 if yrke == 'XXXX'
+replace yrkesgr = 6 if inlist(yrke, '2261', '2262', '2263', '2264', '2265', '2266', '2267', '2269', '2634')
+replace yrkesgr = 6 if inlist(yrke, '3211', '3212', '3213', '3214', '3251', '3254', '3256', '3257', '3258', '3259')
+replace yrkesgr = 1 if inlist(yrke, '2211', '2212')
+replace yrkesgr = 2 if inlist(yrke, '2221', '2222', '2223')
+replace yrkesgr = 3 if yrke == '2224'
+replace yrkesgr = 4 if yrke == '5321'
+replace yrkesgr = 5 if inlist(yrke, '5322', '5329')
+assign-labels yrkesgr yrkesgrtxt
+
+// Pleie og omsorg samlet (helsefagarbeidere og andre pleie- og omsorgsarbeidere)
+generate pleie = 0
+replace pleie = 1 if inlist(yrkesgr, 4, 5)
+assign-labels pleie jatxt
+
+generate innv3 = 0
+replace innv3 = 1 if invkat == 'B'
+replace innv3 = 2 if invkat == 'C'
+assign-labels innv3 innv3txt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+assign-labels innv innvtxt
+
+// Landgruppe for innvandrere. Rekkefølgen i recode betyr noe.
+generate lgr = land
+destring lgr
+recode lgr (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+replace lgr = 0 if invkat != 'B'
+assign-labels lgr lgrtxt
+
+// Botid for innvandrere (år siden første opphold), per november 2025
+generate botid = 2025 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 5
+replace botgr = 2 if invkat == 'B' & botid >= 5 & botid < 10
+replace botgr = 3 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 4 if invkat == 'B' & botid >= 20
+assign-labels botgr botgrtxt
+
+// Alder i november 2025 (fødselsår, så den kan være ett år for høy for dem født i desember)
+generate alder = 2025 - int(faarmnd/100)
+generate a3 = 3
+replace a3 = 1 if alder < 35
+replace a3 = 2 if alder >= 35 & alder < 55
+assign-labels a3 a3txt
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+assign-labels kvinne jatxt
+
+// Arbeidssted
+generate arbfylke = substr(arbkomm, 1, 2)
+assign-labels arbfylke fylketxt
+
+textblock
+# Hvem gir omsorgen? Innvandrere i helse- og omsorgsyrker (H8, versjon 1)
+
+Sysselsatte 16. november 2025 (registerbasert sysselsetting). Yrke og arbeidssted gjelder
+hovedarbeidsforholdet. Innvandrere er født i utlandet av utenlandsfødte foreldre. Tallene er
+støylagt, og celler med 1–4 vises som 0.
+
+## 1. Sysselsatte etter yrkesgruppe og innvandringskategori, 2025 (antall)
+Sammenlign antallet sysselsatte i alt med SSBs registerbaserte sysselsettingsstatistikk for 4. kvartal 2025.
+endblock
+tabulate yrkesgr innv3
+
+textblock
+## 2. Andel innvandrere i hver yrkesgruppe, 2025 (radprosent)
+Les kolonnen «Innvandrere». «Alle andre yrker» er sammenligningsgrunnlaget.
+endblock
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## 3. Innvandrere i hver yrkesgruppe etter landgruppe, 2025 (radprosent)
+Hvor kommer innvandrerne i hvert yrke fra?
+endblock
+tabulate yrkesgr lgr if innv == 1, rowpct
+
+textblock
+## 4. Innvandrere som er sykepleiere eller jordmødre: de 15 største landene, 2025 (antall)
+Sortert stigende, så de største landene står nederst.
+endblock
+tabulate land if innv == 1 & yrkesgr == 2, rowsort() bottom(15)
+
+textblock
+## 5. Innvandrere i pleie- og omsorgsyrkene (gruppe 4 og 5): de 15 største landene, 2025 (antall)
+endblock
+tabulate land if innv == 1 & pleie == 1, rowsort() bottom(15)
+
+textblock
+## 6. Innvandrere etter yrkesgruppe og botid, 2025 (radprosent)
+Kort botid i et yrke betyr at det rekrutteres mange nyankomne, f.eks. gjennom
+arbeidsinnvandring eller som første jobb etter introduksjonsprogrammet.
+endblock
+tabulate yrkesgr botgr if innv == 1, rowpct
+
+textblock
+## 7. Aldersfordeling etter yrkesgruppe og innvandrerstatus, 2025 (radprosent)
+Hver rad er en kombinasjon av yrke og innvandrerstatus. Andelen 55 år og over viser hvor mange som går
+av med pensjon de neste ti årene.
+endblock
+tabulate yrkesgr a3 innv if yrkesgr <= 6, rowpct
+
+textblock
+## 8. Andel kvinner etter yrkesgruppe og innvandrerstatus, 2025 (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate yrkesgr kvinne innv if yrkesgr <= 6, rowpct
+
+textblock
+## 9. Andel innvandrere blant helsefagarbeidere og andre pleie- og omsorgsarbeidere etter fylke (arbeidssted), 2025 (radprosent)
+endblock
+tabulate arbfylke innv3 if pleie == 1, rowpct
+
+textblock
+## 10. Andel innvandrere blant sykepleiere og jordmødre etter fylke (arbeidssted), 2025 (radprosent)
+endblock
+tabulate arbfylke innv3 if yrkesgr == 2, rowpct
+
+textblock
+# Akershus (arbeidssted)
+
+## 11. Andel innvandrere i hver yrkesgruppe, arbeidssted i Akershus, 2025 (radprosent)
+endblock
+tabulate yrkesgr innv3 if arbfylke == '32', rowpct
+
+textblock
+## 12. Pleie- og omsorgsyrkene (gruppe 4 og 5) etter arbeidskommune i Akershus, 2025 (radprosent)
+Små kommuner har få sysselsatte, og celler med 1–4 vises som 0.
+endblock
+tabulate arbkomm innv3 if arbfylke == '32' & pleie == 1, rowpct
+tabulate arbkomm innv3 if arbfylke == '32' & pleie == 1
+
+textblock
+## 13. Innvandrere i helse- og omsorgsyrkene i Akershus etter landgruppe, 2025 (radprosent)
+endblock
+tabulate yrkesgr lgr if arbfylke == '32' & innv == 1 & yrkesgr <= 6, rowpct
+
+// =====================================================================
+// 2. Utviklingen 2015–2025
+// Ett datasett per år. Tabellene står etter løkken, med årstallet i tittelen.
+// =====================================================================
+for aar in 2015 2017 2019 2021 2023
+  let ds = syss ++ $aar
+  let dato = $aar ++ "-11-16"
+  create-dataset $ds
+  import fdb/REGSYS_ARB_ARBMARK_STATUS $dato as ams
+  keep if inlist(ams, '1', '2')
+  import fdb/REGSYS_ARB_YRKE_STYRK08 $dato as yrke
+  import fdb/BEFOLKNING_INVKAT as invkat
+  generate yrkesgr = 9
+  replace yrkesgr = 8 if sysmiss(yrke)
+  replace yrkesgr = 8 if yrke == 'XXXX'
+  replace yrkesgr = 6 if inlist(yrke, '2261', '2262', '2263', '2264', '2265', '2266', '2267', '2269', '2634')
+  replace yrkesgr = 6 if inlist(yrke, '3211', '3212', '3213', '3214', '3251', '3254', '3256', '3257', '3258', '3259')
+  replace yrkesgr = 1 if inlist(yrke, '2211', '2212')
+  replace yrkesgr = 2 if inlist(yrke, '2221', '2222', '2223')
+  replace yrkesgr = 3 if yrke == '2224'
+  replace yrkesgr = 4 if yrke == '5321'
+  replace yrkesgr = 5 if inlist(yrke, '5322', '5329')
+  assign-labels yrkesgr yrkesgrtxt
+  generate innv3 = 0
+  replace innv3 = 1 if invkat == 'B'
+  replace innv3 = 2 if invkat == 'C'
+  assign-labels innv3 innv3txt
+end
+// Utviklingen vises bare for hele landet. Akershus over tid krever omkoding av kommunenumrene
+// (Viken 30xx i 2020–2023), se fallgruver_geografi.md.
+
+textblock
+# Utviklingen 2015–2025, hele landet
+
+## U1. Andel innvandrere i hver yrkesgruppe, november 2015 (radprosent)
+Se om andelen med ukjent yrke endrer seg mellom årene. Endrer den seg mye, påvirker det tallene for
+yrkesgruppene.
+endblock
+use syss2015
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## U2. Andel innvandrere i hver yrkesgruppe, november 2017 (radprosent)
+endblock
+use syss2017
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## U3. Andel innvandrere i hver yrkesgruppe, november 2019 (radprosent)
+endblock
+use syss2019
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## U4. Andel innvandrere i hver yrkesgruppe, november 2021 (radprosent)
+endblock
+use syss2021
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## U5. Andel innvandrere i hver yrkesgruppe, november 2023 (radprosent)
+For 2025, se tabell 2.
+endblock
+use syss2023
+tabulate yrkesgr innv3, rowpct
+
+textblock
+## U6. Antall sysselsatte i yrkesgruppene, 2015 og 2023 (antall)
+Viser veksten i hver yrkesgruppe, og hvor mye av den som er innvandrere. For 2025, se tabell 1.
+endblock
+use syss2015
+tabulate yrkesgr innv3
+use syss2023
+tabulate yrkesgr innv3
+
+// =====================================================================
+// 3. Eldreomsorg 2019 (siste år med næring)
+// =====================================================================
+use syss2019
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_VIRK_NACE1_SN07
+import fdb/REGSYS_VIRK_NACE1_SN07 2019-11-16 as naring
+// Eldreomsorg: sykehjem (87.101, 87.102), aldershjem og bofellesskap for eldre (87.301–87.303),
+// hjemmesykepleie (86.901), hjemmehjelp (88.101) og dagsentre for eldre (88.102).
+// Bofellesskapene og hjemmetjenestene gjelder også funksjonshemmede.
+generate eldreoms = 0
+replace eldreoms = 1 if inlist(naring, '87.101', '87.102', '87.301', '87.302', '87.303', '86.901', '88.101', '88.102')
+assign-labels eldreoms jatxt
+generate sykehus = 0
+replace sykehus = 1 if substr(naring, 1, 4) == '86.1'
+assign-labels sykehus jatxt
+
+textblock
+# Eldreomsorg 2019 (siste år med næring i microdata.no)
+
+## E1. Andel innvandrere i eldreomsorgen og på sykehus etter yrkesgruppe, november 2019 (radprosent)
+Eldreomsorg = sykehjem, aldershjem, bofellesskap for eldre og funksjonshemmede, hjemmesykepleie,
+hjemmehjelp og dagsentre. Sykehus = næring 86.1. Næring er virksomhetens, ikke yrket.
+endblock
+tabulate yrkesgr innv3 if eldreoms == 1 & yrkesgr <= 6, rowpct
+tabulate yrkesgr innv3 if sykehus == 1 & yrkesgr <= 6, rowpct
+
+textblock
+## E2. Alle sysselsatte i eldreomsorgen og på sykehus, november 2019 (antall og radprosent)
+endblock
+tabulate eldreoms innv3
+tabulate eldreoms innv3, rowpct
+tabulate sykehus innv3, rowpct
+
+citation

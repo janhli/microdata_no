@@ -189,7 +189,7 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 | H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
 | H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt` |
 | H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt` |
-| H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | Ikke startet |
+| H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | **Kjørt v1.1:** `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt` |
 
 Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i temaet.
 
@@ -381,6 +381,38 @@ bankinnskudd, ved utgangen av 2023. Tabell 0–19 er som i v1.
 - Andel innvandrere blant sykepleiere, helsefagarbeidere og pleiemedarbeidere (STYRK08 2221, 5321,
   5322 o.l.), etter landbakgrunn, med utvikling 2015–2026. Se også helsearbeider-skriptene i
   JOSliper-repoet.
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt`. Sysselsatte
+  november 2025 (yrke i hovedarbeidsforholdet): andel innvandrere i seks helse- og omsorgsyrkesgrupper,
+  landbakgrunn, største land, botid, alder og arbeidssted (fylke, kommune i Akershus). Utvikling 2015–2025
+  for hele landet. Eldreomsorg og sykehus bare for 2019, siste år med næring.
+- v1 stoppet ved tabell 4: `rowsort` må skrives `rowsort()` med parenteser. Rettet i v1.1.
+
+### H8 – resultat (2026-12-01, v1.1)
+
+Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_omsorgsyrker.txt`.
+
+- **Pleieyrkene har flest innvandrere:** 26,5 % av helsefagarbeiderne og 25,2 % av andre pleie- og
+  omsorgsarbeidere er innvandrere (46 000 personer), mot 19,6 % i andre yrker. Sykepleiere 14,5 %, leger
+  22,5 %, vernepleiere 9,2 %.
+- **Innvandrerne erstatter dem som slutter:** Fra 2015 til 2025 ble det 9 800 færre helsefagarbeidere uten
+  innvandrerbakgrunn og 12 000 flere innvandrere. Andelen innvandrere økte fra 14,3 % til 26,5 %. Blant
+  sykepleiere fra 11,0 % til 14,5 %. Andelen leger med innvandrerbakgrunn har stått stille på 22 %.
+- **Pensjonsbølgen forsterker det:** 34,6 % av helsefagarbeiderne uten innvandrerbakgrunn er 55 år eller
+  eldre, mot 15,8 % av innvandrerne. Andelen innvandrere vil fortsette å øke.
+- **Fra Asia og Afrika:** I pleieyrkene kommer 32–36 % av innvandrerne fra Asia og 28–32 % fra Afrika
+  (i andre yrker 26 % og 9 %). Største land: Eritrea (4 900), Filippinene (4 600), Somalia (3 000),
+  Polen (2 200), Thailand (2 000). Blant sykepleiere: Filippinene, Polen, Sverige, Litauen, Spania.
+  Det er de samme landgruppene som får mange flere eldre (H6).
+- **Lang botid:** Halvparten av innvandrerne blant helsefagarbeiderne har bodd i Norge i 10–19 år,
+  bare 4 % under 5 år. Veien går trolig via utdanning i Norge. I andre pleieyrker har 35 % under ti års botid.
+- **Akershus og Oslo høyest:** Innvandrere er 38,5 % av pleie- og omsorgsarbeiderne med arbeidssted i
+  Akershus og 40,8 % i Oslo, mot 18 % i Trøndelag og Innlandet. Blant sykepleiere har Akershus høyere
+  andel (25,4 %) enn Oslo (22,8 %). I Bærum er over halvparten (51 %) av pleie- og omsorgsarbeiderne
+  innvandrere, i Rælingen 49 %, i Nordre Follo 45 %.
+- **Eldreomsorgen mer enn sykehusene (2019):** 19,7 % av alle ansatte i eldreomsorgen var innvandrere,
+  mot 11,9 % på sykehus. Sykepleiere: 17,7 % mot 8,9 %. Helsefagarbeidere: 21,1 % mot 10,8 %.
+- **Forbehold:** Yrke gjelder hovedarbeidsforholdet. Næring finnes ikke etter 2019, så eldreomsorgen
+  kan ikke følges etter det. Andelene for Akershus gjelder arbeidssted, ikke bosted.
 
 ---
 

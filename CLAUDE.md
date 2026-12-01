@@ -87,6 +87,8 @@ Når du bruker eksemplene, legg merke til dette:
   lavinntekt, supplerende stønad, trangbodd, eie/leie). Analyse H7.
 - `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt`: antall eldre innvandrere i dag og om 10–20 år,
   hele landet etter fylke og Akershus (uten Gran) etter kommune. Analyse H6.
+- `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt`: innvandrere i helse- og omsorgsyrker
+  2015–2025, hele landet og Akershus (arbeidssted). Analyse H8.
 - `analyseideer.md`: forslag til videre analyser basert på fødselsdatasettet, med status. Oppdater
   statusen når en analyse starter eller er ferdig.
 
