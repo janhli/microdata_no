@@ -19,6 +19,9 @@
 //   - Mottar ikke alderspensjon fra folketrygden (november 2023)
 //   - Trangbodd 1.1.2024 (SSBs definisjon: få rom og kvadratmeter per person)
 //   - Leier boligen 1.1.2024 (usikkert, se fallgruver om BOFORHOLD_EIE_LEIE)
+//   - v2: Husholdningens nettoformue 2023: beregnet bruttoformue (bolig til markedsverdi) minus
+//     gjeld, summert over alle i husholdningen. Bankinnskudd i husholdningen som mål på buffer.
+//     Lavinntekt med lav formue (under 1 mill.) og lavinntekt med lite bankinnskudd (under 50 000).
 //
 // Populasjon: bosatte 1.1.2024, 67 år og eldre (alder ved utgangen av 2023), i privathusholdning
 // 31.12.2023. Innvandrere som kom i 2022 eller senere holdes utenfor, som i H4 (mange i mottak,
@@ -31,9 +34,13 @@
 //   SIVSTANDFDT_SIVSTAND, INNTEKT_KODE_PRIVATHUSH1, INNTEKT_KODE_PRIVATHUSH2,
 //   INNTEKT_HUSH_IES_EU, BEFOLKNING_REGSTAT_HUSHTYP, BEFOLKNING_PERS_I_HUSHNR,
 //   ARBSTATUS_AKT_SUPPL, ARBSTATUS_AKT_ALDERSP, BOFORHOLD_TRANGBODD, BOFORHOLD_EIE_LEIE,
-//   BOFORHOLD_KOBLNIVAA_HUSH_BOLIG
+//   BOFORHOLD_KOBLNIVAA_HUSH_BOLIG, BEFOLKNING_HUSHNR, INNTEKT_BER_BRFORM, SKATT_GJELD,
+//   SKATT_BANKINNSKUDD
 //
 // Laget 2026-11-30, v1. Landgrupper, botid og sivilstand som i eldre_innvandrere_sykehjem.txt (v3).
+// Resultat v1: res_eldre_innvandrere_levekar.txt
+// v2 2026-12-01: formue og bankinnskudd i husholdningen (avsnitt 3b, tabell 20–25, modell 26–27).
+// Tabell 0–19 er uendret, men får ny støy, så små tall kan avvike litt fra v1.
 // =====================================================================
 
 require no.ssb.fdb:60 as fdb
@@ -102,6 +109,39 @@ generate lav = 0
 replace lav = 1 if ies < 0.6 * median_ies
 merge ies lav into eldre
 delete-dataset hushinnt
+use eldre
+
+// ---------------------------------------------------------------------
+// 3b. Formue og bankinnskudd i husholdningen, 2023 (v2)
+// Formue registreres per person, og for ektepar er boligen ofte delt mellom dem. Vi summerer derfor
+// over alle i husholdningen, slik lavinntekt også måles på husholdningen. Bor den eldre med voksne
+// barn, er barnas formue med.
+// aggregate med by() på husholdningsnummeret (et pseudonym) winsoriseres ikke.
+// ---------------------------------------------------------------------
+create-dataset husform
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_HUSHNR
+import fdb/BEFOLKNING_HUSHNR 2024-01-01 as hushnr2
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_PERS_I_HUSHNR
+import fdb/BEFOLKNING_PERS_I_HUSHNR 2024-01-01 as hushstr2
+// Institusjoner og felleshusholdninger har husholdningsnummer, men ikke størrelse
+drop if sysmiss(hushstr2)
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_BER_BRFORM
+import fdb/INNTEKT_BER_BRFORM 2023-12-31 as brform
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SKATT_GJELD
+import fdb/SKATT_GJELD 2023-12-31 as gjeld
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SKATT_BANKINNSKUDD
+import fdb/SKATT_BANKINNSKUDD 2023-12-31 as bank
+// Beregnet nettoformue per person. Manglende gjeld eller bankinnskudd regnes som 0 for dem som har
+// formuesdata. Personer uten formuesdata (f.eks. uten skattemelding) holdes utenfor summen.
+replace gjeld = 0 if sysmiss(gjeld) & !sysmiss(brform)
+replace bank = 0 if sysmiss(bank) & !sysmiss(brform)
+generate nf = brform - gjeld
+aggregate (sum) nf -> hnf (sum) bank -> hbank, by(hushnr2)
+// Har personen selv formuesdata? Brukes til å skille ut ukjent formue.
+generate egenform = 0
+replace egenform = 1 if !sysmiss(brform)
+merge hnf hbank egenform into eldre
+delete-dataset husform
 use eldre
 
 // ---------------------------------------------------------------------
@@ -233,6 +273,25 @@ assign-labels eie eietxt
 generate alenelav = 0
 replace alenelav = 1 if alene == 1 & lavinnt == 1
 assign-labels alenelav jatxt
+
+// v2: Husholdningens nettoformue i grupper. Ukjent når personen selv mangler formuesdata.
+generate formgr = 9
+replace formgr = 1 if egenform == 1 & hnf < 250000
+replace formgr = 2 if egenform == 1 & hnf >= 250000 & hnf < 1000000
+replace formgr = 3 if egenform == 1 & hnf >= 1000000 & hnf < 3000000
+replace formgr = 4 if egenform == 1 & hnf >= 3000000
+define-labels formgrtxt 1 'Under 250 000' 2 '250 000–1 mill.' 3 '1–3 mill.' 4 '3 mill. og mer' 9 'Ukjent'
+assign-labels formgr formgrtxt
+
+// Lavinntekt og nettoformue under 1 mill.: lav inntekt uten en nedbetalt bolig å falle tilbake på
+generate lavform = 0
+replace lavform = 1 if lavinnt == 1 & inlist(formgr, 1, 2)
+assign-labels lavform jatxt
+
+// Lavinntekt og under 50 000 kr i bankinnskudd i husholdningen: ingen buffer for uforutsette utgifter
+generate lavbuf = 0
+replace lavbuf = 1 if lavinnt == 1 & egenform == 1 & hbank < 50000
+assign-labels lavbuf jatxt
 
 // ---------------------------------------------------------------------
 // 5. Tabeller
@@ -387,5 +446,66 @@ textblock
 ## 19. Bare innvandrere: lavinntekt etter botid (oddsratio)
 endblock
 logit lav01 i.botgr i.lgr i.aldgr kvinne i.sivgr i.boform if innv == 1 & botgr != 9 & sivgr != 9 & boform != 9, or
+
+// ---------------------------------------------------------------------
+// 7. Formue (v2)
+// ---------------------------------------------------------------------
+
+textblock
+# Formue og bankinnskudd (versjon 2)
+
+Husholdningens beregnede nettoformue ved utgangen av 2023: summen av bruttoformue for alle i
+husholdningen, med bolig og fritidsbolig til beregnet markedsverdi, minus gjeld. Bor den eldre med
+voksne barn, er barnas formue og gjeld med. Bankinnskudd er summert på samme måte.
+
+## 20. Husholdningens nettoformue etter landgruppe (radprosent)
+«Ukjent» er personer uten formuesdata for 2023. Er den høy for en gruppe, må tallene for gruppen
+leses med forsiktighet.
+endblock
+tabulate lgr formgr, rowpct
+
+textblock
+## 21. Husholdningens nettoformue (median, kroner) etter landgruppe og boform
+Kontinuerlige variabler er winsorisert, og medianen er glattet av microdata.no.
+endblock
+tabulate lgr boform if boform != 9 & formgr != 9, summarize(hnf) p50
+
+textblock
+## 22. Husholdningens bankinnskudd (median, kroner) etter landgruppe og boform
+endblock
+tabulate lgr boform if boform != 9 & formgr != 9, summarize(hbank) p50
+
+textblock
+## 23. Bare personer med lavinntekt: nettoformue etter landgruppe (radprosent)
+Har eldre med lav inntekt formue å falle tilbake på? Blant ikke-innvandrere eier mange en nedbetalt
+bolig. Er andelen under 1 mill. mye høyere for innvandrere, er forskjellen i økonomisk
+handlingsrom større enn lavinntektstallene alene viser.
+endblock
+tabulate lgr formgr if lavinnt == 1, rowpct
+
+textblock
+## 24. Lavinntekt og nettoformue under 1 mill. etter landgruppe og boform (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate lgr lavform boform if boform != 9, rowpct
+
+textblock
+## 25. Lavinntekt og under 50 000 kr i bankinnskudd etter landgruppe og alder (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate lgr lavbuf alder80, rowpct
+
+textblock
+## 26. Logistisk regresjon: lavinntekt og nettoformue under 1 mill. (oddsratio)
+Samme forklaringsvariabler som modell 15. Sammenlign oddsratioene med modell 15: blir de større, er
+forskjellen mellom gruppene større når formue tas med.
+endblock
+logit lavform i.lgr i.aldgr kvinne i.sivgr i.boform if sivgr != 9 & boform != 9 & formgr != 9 & lavinnt != 9, or
+
+textblock
+## 27. Bare innvandrere: lavinntekt og nettoformue under 1 mill. etter botid (oddsratio)
+Referanse: botid under 10 år, og Norden.
+endblock
+logit lavform i.botgr i.lgr i.aldgr kvinne i.sivgr i.boform if innv == 1 & botgr != 9 & sivgr != 9 & boform != 9 & formgr != 9 & lavinnt != 9, or
 
 citation

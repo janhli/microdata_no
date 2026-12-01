@@ -320,6 +320,32 @@ i privathusholdning, hvorav 55 000 innvandrere (uten dem som kom 2022+).
 - **Forbehold:** Lavinntekt tar ikke hensyn til formue. Ikke-innvandrere eier oftere bolig, så
   forskjellen i økonomisk handlingsrom er trolig enda større.
 
+### H7 – resultat andre kjøring med formue (2026-12-01, v2)
+
+Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_levekar_v2.txt`. Formue i husholdningen
+(beregnet bruttoformue med bolig til markedsverdi, minus gjeld, summert over alle i husholdningen) og
+bankinnskudd, ved utgangen av 2023. Tabell 0–19 er som i v1.
+
+- **Formuen forsterker forskjellen:** Når lavinntekt kombineres med nettoformue under 1 mill., øker
+  oddsratioene mot ikke-innvandrere: Afrika fra 17,5 til 32,8, Øst-Europa fra 16,7 til 20,7 og Asia
+  fra 15,1 til 18,3. Innvandrere fra Norden går fra 0,86 til 1,15. Lavinntekt alene undervurderer
+  forskjellen i økonomisk handlingsrom.
+- **Ikke-innvandrere med lavinntekt har ofte formue:** 63 % av dem har over 1 mill. i nettoformue,
+  33 % over 3 mill. (typisk en nedbetalt bolig). Blant innvandrere med lavinntekt har 53 % fra
+  Øst-Europa, 50 % fra Asia og 72 % fra Afrika under 250 000 kr.
+- **Aleneboende har nesten ingenting:** Median nettoformue i husholdningen er 3,1 mill. for aleneboende
+  ikke-innvandrere, mot 222 000 kr (Øst-Europa), 166 000 kr (Asia) og 24 000 kr (Afrika). Median
+  bankinnskudd er 382 000 kr mot 23 000–50 000 kr. 44–55 % av de aleneboende fra disse gruppene
+  har både lavinntekt og formue under 1 mill., mot 8,7 % av aleneboende ikke-innvandrere.
+- **Par og de som bor med barna har formue:** Median 3,7–4,5 mill. for par fra Øst-Europa, Asia og
+  Afrika, mot 5,2 mill. for ikke-innvandrere. Forskjellen er altså størst for dem som bor alene.
+- **Ingen buffer:** 16–26 % av eldre fra Øst-Europa, Asia og Afrika har lavinntekt og under 50 000 kr i
+  bankinnskudd, mot 1,8 % av ikke-innvandrerne.
+- **Botid:** Sjansen for både lavinntekt og lav formue faller jevnt med botiden (OR 0,05 ved 40+ år mot
+  under 10 år). Kvinnelige innvandrere har lavere risiko enn menn (OR 0,76).
+- **Forbehold:** 4–6 % av innvandrerne fra Øst-Europa, Asia og Afrika mangler formuesdata. Formue i
+  utlandet er ikke med. Grensene (1 mill., 50 000 kr) er egne valg, ikke SSB-definisjoner.
+
 ## H8. Hvem gir omsorgen?
 
 - Andel innvandrere blant sykepleiere, helsefagarbeidere og pleiemedarbeidere (STYRK08 2221, 5321,

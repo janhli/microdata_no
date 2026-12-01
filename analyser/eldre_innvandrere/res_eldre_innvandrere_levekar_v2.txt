@@ -1,0 +1,85 @@
+Resultat: eldre_innvandrere_levekar.txt (H7, v2 med formue), kjørt 2026-12-01, no.ssb.fdb:60.
+Avrundet fra utskriften. Prosent er radprosent. Støylagt av microdata.no.
+
+Tabell 0–19 er de samme som i v1 (res_eldre_innvandrere_levekar.txt), med avvik bare i siste
+desimal (ny støy). Oddsratioene i modell 15–19 er like med tre desimaler. Unntak: tabell 10 viser
+105,9 % «Nei» for UTD, en liten gruppe der støyen gir en umulig verdi.
+Her står bare den nye delen om formue (tabell 20–27).
+
+Husholdningens nettoformue = beregnet bruttoformue (bolig til markedsverdi) minus gjeld, summert over
+alle i husholdningen, ved utgangen av 2023. Bankinnskudd summert på samme måte.
+
+## 20. Nettoformue i husholdningen (%): under 250 000; 250 000–1 mill.; 1–3 mill.; 3 mill.+; ukjent
+Ikke innv.; 6.3; 5.3; 20.6; 67.6; 0.2
+Norden; 10.2; 5.7; 17.7; 65.5; 1.0
+Vest-Europa mv.; 9.5; 4.9; 15.2; 68.5; 1.9
+Øst-Europa; 29.1; 7.2; 17.1; 40.8; 5.9
+Asia; 24.8; 5.1; 14.0; 52.0; 4.0
+Afrika; 41.2; 5.4; 11.1; 35.8; 6.3
+Latin-Am./uoppg.; 25.2; 5.6; 20.9; 44.7; 3.2
+Total; 7.1; 5.3; 20.3; 66.9; 0.4
+
+## 21. Median nettoformue i husholdningen (kr): alene; par o.a.; med voksne barn; alle
+Ikke innv.; 3 105 000; 5 201 000; 4 391 000; 4 330 000
+Norden; 3 228 000; 5 484 000; 4 337 000; 4 426 000
+Vest-Europa mv.; 3 425 000; 6 103 000; 5 270 000; 5 002 000
+Øst-Europa; 222 000; 3 732 000; 2 542 000; 2 315 000
+Asia; 166 000; 4 511 000; 4 462 000; 3 529 000
+Afrika; 24 000; 3 733 000; 1 981 000; 1 017 000
+Latin-Am./uoppg.; 754 000; 3 628 000; 2 734 000; 2 721 000
+Total; 3 066 000; 5 191 000; 4 331 000; 4 304 000
+
+## 22. Median bankinnskudd i husholdningen (kr): alene; par o.a.; med voksne barn; alle
+Ikke innv.; 382 000; 892 000; 768 000; 669 000
+Norden; 319 000; 772 000; 558 000; 542 000
+Vest-Europa mv.; 350 000; 847 000; 636 000; 619 000
+Øst-Europa; 50 000; 417 000; 305 000; 224 000
+Asia; 47 000; 346 000; 409 000; 261 000
+Afrika; 23 000; 309 000; 199 000; 123 000
+Latin-Am./uoppg.; 56 000; 366 000; 237 000; 152 000
+Total; 369 000; 878 000; 711 000; 651 000
+
+## 23. Bare personer med lavinntekt: nettoformue (%): under 250 000; 250 000–1 mill.; 1–3 mill.; 3 mill.+; ukjent
+Ikke innv.; 22.4; 14.2; 30.4; 32.7; 0.2
+Norden; 35.6; 11.1; 20.1; 30.6; 3.5
+Vest-Europa mv.; 29.9; 11.0; 21.6; 32.8; 4.5
+Øst-Europa; 52.8; 9.1; 16.2; 15.9; 6.1
+Asia; 50.3; 5.9; 13.7; 26.7; 3.3
+Afrika; 71.6; 4.4; 5.3; 12.6; 5.6
+Latin-Am./uoppg.; 50.9; 6.4; 17.7; 23.2; 1.7
+Total; 26.8; 13.2; 27.9; 31.2; 0.9
+
+## 24. Lavinntekt og nettoformue under 1 mill. (%): alene; par o.a.; med voksne barn
+Ikke innv.; 8.7; 0.2; 0.7
+Norden; 8.8; 0.7; 1.6
+Vest-Europa mv.; 14.1; 3.0; 4.5
+Øst-Europa; 44.0; 16.4; 13.9
+Asia; 43.6; 15.7; 6.5
+Afrika; 55.5; 20.7; 16.5
+Latin-Am./uoppg.; 33.8; 5.5; 6.8
+Total; 3.9
+
+## 25. Lavinntekt og under 50 000 kr i bankinnskudd (%): 67–79; 80+
+Ikke innv.; 1.8; 1.8
+Norden; 3.1; 1.8
+Vest-Europa mv.; 5.4; 3.6
+Øst-Europa; 19.8; 25.4
+Asia; 15.7; 24.5
+Afrika; 25.6; 25.6
+Latin-Am./uoppg.; 13.5; 20.1
+Total; 2.5
+
+## 26. Logit lavinntekt og nettoformue under 1 mill., alle (OR). N = 895 559, pseudo R2 0.23.
+lgr; modell 26; modell 15 (bare lavinntekt, v1) til sammenligning
+Norden; 1.15 (p 0.006); 0.86
+Vest-Europa mv.; 2.59; 2.76
+Øst-Europa; 20.7; 16.7
+Asia; 18.3; 15.1
+Afrika; 32.8; 17.5
+Latin-Am./uoppg.; 7.8; 6.7
+Boform (ref. alene): par 0.052; med voksne barn 0.081. Kvinne 1.26. Enke 0.60. 90+ 3.15.
+
+## 27. Logit lavinntekt og nettoformue under 1 mill., bare innvandrere (OR). N = 52 443, pseudo R2 0.32.
+Botid (ref. under 10 år): 10–19 år 0.97 (ns); 20–29 år 0.49; 30–39 år 0.22; 40+ år 0.05.
+Landgruppe (ref. Norden): Vest-Europa 2.0; Øst-Europa 6.2; Asia 7.6; Afrika 12.3; Latin-Am. 4.9.
+Boform (ref. alene): par 0.14; med voksne barn 0.085. Kvinne 0.76. Enke 0.58.
