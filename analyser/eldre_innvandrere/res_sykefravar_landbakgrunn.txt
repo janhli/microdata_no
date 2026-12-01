@@ -1,0 +1,85 @@
+Resultat: sykefravar_landbakgrunn.txt (H2, v1), kjørt 2026-12-01, no.ssb.fdb:60.
+Avrundet fra utskriften. Lønnstakere 16–69 år nov. 2025 med minst 20 avtalte dagsverk i 2025
+(N = 2,64 mill.). Legemeldt sykefraværsprosent for hele 2025, snitt per person (ikke vektet etter
+dagsverk som hos SSB). Støylagt og winsorisert av microdata.no.
+
+## 0a. Kontroll, jobbnivå (4,53 mill. jobber): snitt avtalte dagsverk / sykefraværsdagsverk per kvartal
+K1 33,6 / 1,87; K2 31,9 / 1,60; K3 36,2 / 1,55; K4 34,9 / 1,83. Alle kvartaler har data.
+Per person i 2025: snitt 217 avtalte dagsverk og 11,1 sykefraværsdagsverk.
+
+## 1. Sykefraværsprosent etter kjønn: menn 3,6; kvinner 6,4; alle 4,95
+Median 0 (64 % hadde ikke legemeldt fravær), 75-persentil 3,2, 99-persentil 68.
+
+## 2–3. Etter landgruppe: snitt sfp; % med noe fravær; % med høyt fravær (20 %+)
+Ikke innvandrer; 4,83; 35,2; 8,0
+Norden; 4,95; 35,9; 8,1
+Vest-Europa mv.; 4,18; 33,8; 6,6
+Øst-Europa; 5,78; 42,2; 9,2
+Asia; 5,76; 42,6; 9,2
+Afrika; 5,21; 43,0; 8,1
+Latin-Am./uoppg.; 5,75; 43,8; 9,3
+
+## 4. Etter landgruppe og kjønn: menn; kvinner
+Ikke innvandrer; 3,35; 6,41
+Øst-Europa; 5,10; 6,59
+Asia; 4,92; 6,54
+Afrika; 4,09; 6,62
+Vest-Europa mv.; 3,39; 5,32
+(Forskjellen mellom innvandrere og andre er større for menn enn for kvinner.)
+
+## 5–6. Etter yrkesgruppe: snitt sfp ikke innv. / innv.; % høyt fravær ikke innv. / innv.
+Leger; 3,36 / 3,58; 5,3 / 5,7
+Sykepleiere og jordmødre; 7,82 / 7,41; 13,6 / 12,0
+Vernepleiere; 8,64 / 7,69; 15,0 / 12,4
+Helsefagarbeidere; 9,67 / 8,03; 16,8 / 13,1
+Andre pleie/omsorg; 5,23 / 5,62; 8,7 / 9,1
+Andre helseyrker; 6,02 / 6,41; 10,1 / 10,1
+Alle andre yrker; 4,44 / 5,22; 7,3 / 8,3
+
+## 7. Pleie- og omsorgsyrkene etter landgruppe (snitt sfp)
+Ikke innv. 7,58; Norden 8,38; Vest-Europa 6,98; Øst-Europa 7,38; Asia 7,22; Afrika 5,90; Latin-Am. 8,31
+
+## 8. Innvandrere etter botid (snitt sfp): under 5; 5–9; 10–19; 20+
+Norden; 3,71; 4,90; 4,84; 5,49
+Vest-Europa mv.; 2,68; 3,89; 4,59; 5,21
+Øst-Europa; 3,63; 6,33; 6,39; 7,47
+Asia; 2,34; 4,94; 5,84; 7,58
+Afrika; 2,18; 3,57; 5,14; 7,27
+Latin-Am.; 2,96; 5,09; 6,12; 7,62
+Alle innvandrere; 3,17; 5,16; 5,78; 6,93 (ikke-innvandrere 4,83)
+
+## 9. Etter alder: ikke innv. / innv.
+16–29: 3,05 / 3,41; 30–44: 5,44 / 5,46; 45–59: 5,27 / 6,07; 60–69: 5,70 / 7,28
+
+## 10. Etter arbeidsfylke: ikke innv. / innv.
+Oslo 3,81 / 5,44; Akershus 4,75 / 6,11; Buskerud 4,89 / 6,01; Østfold 5,67 / 6,71; Agder 5,14 / 5,94;
+Vestfold 5,16 / 5,78; Rogaland 4,38 / 4,59; Vestland 4,92 / 5,19; Trøndelag 5,00 / 5,01;
+Innlandet 5,27 / 5,17; Møre og Romsdal 5,18 / 5,13; Telemark 5,28 / 5,40; Nordland 5,76 / 4,61;
+Troms 5,47 / 4,68; Finnmark 6,11 / 4,72
+(Kode 21 Svalbard, 22 og 23 sokkel/uoppgitt har få personer.)
+
+## 11. Akershus (arbeidssted), snitt sfp ikke innv. / innv.
+Leger 3,74 / 4,38; Sykepleiere 7,72 / 8,69; Vernepleiere 8,70 / 7,78; Helsefagarbeidere 9,12 / 8,91;
+Andre pleie/omsorg 5,66 / 6,50; Andre helseyrker 5,88 / 7,47; Alle andre yrker 4,43 / 5,82;
+Alle 4,75 / 6,11
+
+## 12–13. Lineær regresjon, sfp (prosentpoeng fra ikke-innvandrere), med alder og kjønn
+lgr; uten yrke (12); med 40 yrkesgrupper (13)
+Norden; −0,18; −0,15
+Vest-Europa mv.; −0,62; −0,59
+Øst-Europa; +0,77; −0,01 (ns)
+Asia; +0,66; +0,19
+Afrika; +0,48; −0,48
+Latin-Am.; +0,38; +0,05 (ns)
+Kvinne +2,6–2,7. Alder 30+ +2,2–3,1. R² 0,020 (12) og 0,030 (13).
+
+## 14. Botid i stedet for landgruppe, med yrke (prosentpoeng fra ikke-innvandrere)
+Under 5 år −1,86; 5–9 år −0,36; 10–19 år +0,07; 20+ år +1,10
+
+## 15. Logit høyt fravær (20 %+), med alder, kjønn og yrke (OR)
+Norden 0,95; Vest-Europa 0,82; Øst-Europa 0,94; Asia 0,98; Afrika 0,83; Latin-Am. 0,95 (p 0,06)
+
+## 16. Bare helse- og omsorgsyrkene (N = 374 000), prosentpoeng fra ikke-innvandrere
+Norden −0,63; Vest-Europa −0,67; Øst-Europa −0,46; Asia −0,37; Afrika −1,58; Latin-Am. −0,03 (ns)
+Yrke (ref. leger): sykepleiere +3,6; vernepleiere +4,8; helsefagarbeidere +5,4; andre pleie +2,6;
+andre helseyrker +2,2

@@ -1,0 +1,286 @@
+// =====================================================================
+// Sykefravær etter landbakgrunn og yrke – hele landet og Akershus
+// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H2)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Har innvandrere høyere legemeldt sykefravær enn andre? Skyldes forskjellene
+// landbakgrunn, eller at innvandrere oftere jobber i yrker med høyt fravær (f.eks. pleie og omsorg,
+// se H8)? Hvordan er fraværet i helse- og omsorgsyrkene?
+//
+// Mål: Legemeldt sykefraværsprosent per person i 2025 = sykefraværsdagsverk / avtalte dagsverk,
+// summert over alle personens jobber og de fire kvartalene i 2025. Dagsverk er justert for
+// stillingsprosent og sykmeldingsgrad. Bare legemeldt fravær (ikke egenmeldt).
+//
+// Populasjon: lønnstakere 16. november 2025 (registerbasert sysselsetting), 16–69 år, med minst
+// 20 avtalte dagsverk i 2025. Yrke og arbeidssted gjelder hovedarbeidsforholdet i november.
+// SSBs sykefraværsstatistikk bruker 16–69 år, bosatte, og veier etter dagsverk. Her er hver person
+// én observasjon, så snittet blir ikke det samme som SSBs sykefraværsprosent.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1, SYKEFRAVAR_AVTALTE_DAGSVERK1, ARBEIDSFORHOLD_PERSON,
+//   REGSYS_ARB_ARBMARK_STATUS, REGSYS_ARB_YRKE_STYRK08, REGSYS_ARB_ARBKOMM, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_KJOENN, BEFOLKNING_FOEDSELS_AAR_MND
+//
+// Laget 2026-12-01, v1. Yrkesgrupper som i H8 (eldre_innvandrere_omsorgsyrker.txt).
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// =====================================================================
+// 1. Lønnstakere november 2025
+// =====================================================================
+create-dataset syss
+
+define-labels yrkesgrtxt 1 'Leger' 2 'Sykepleiere og jordmødre' 3 'Vernepleiere' 4 'Helsefagarbeidere' 5 'Andre pleie- og omsorgsarbeidere' 6 'Andre helseyrker' 9 'Alle andre yrker'
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 5 år' 2 '5–9 år' 3 '10–19 år' 4 '20 år og mer' 9 'Ukjent'
+define-labels aldgrtxt 1 '16–29 år' 2 '30–44 år' 3 '45–59 år' 4 '60–69 år'
+define-labels innvtxt 0 'Ikke innvandrer' 1 'Innvandrer'
+define-labels fylketxt '03' 'Oslo' '11' 'Rogaland' '15' 'Møre og Romsdal' '18' 'Nordland' '31' 'Østfold' '32' 'Akershus' '33' 'Buskerud' '34' 'Innlandet' '39' 'Vestfold' '40' 'Telemark' '42' 'Agder' '46' 'Vestland' '50' 'Trøndelag' '55' 'Troms' '56' 'Finnmark' '21' 'Svalbard' '99' 'Uoppgitt'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_ARBMARK_STATUS
+import fdb/REGSYS_ARB_ARBMARK_STATUS 2025-11-16 as ams
+// Bare lønnstakere har registrert sykefravær
+keep if ams == '1'
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2025 - int(faarmnd/100)
+keep if alder >= 16 & alder <= 69
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_YRKE_STYRK08
+import fdb/REGSYS_ARB_YRKE_STYRK08 2025-11-16 as yrke
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_ARBKOMM
+import fdb/REGSYS_ARB_ARBKOMM 2025-11-16 as arbkomm
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+
+// =====================================================================
+// 2. Sykefravær 2025 fra jobbdata: fire kvartaler, summert per person
+// SYKEFRAVAR_* er akkumulert per kvartal. Datoen velger kvartalet. outer_join tar med jobber som
+// bare var aktive i noen av kvartalene. collapse med by() på personpseudonymet winsoriseres ikke.
+// =====================================================================
+create-dataset jobb
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SYKEFRAVAR_AVTALTE_DAGSVERK1
+import fdb/SYKEFRAVAR_AVTALTE_DAGSVERK1 2025-02-16 as avt1
+import fdb/SYKEFRAVAR_AVTALTE_DAGSVERK1 2025-05-16 as avt2, outer_join
+import fdb/SYKEFRAVAR_AVTALTE_DAGSVERK1 2025-08-16 as avt3, outer_join
+import fdb/SYKEFRAVAR_AVTALTE_DAGSVERK1 2025-11-16 as avt4, outer_join
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1
+import fdb/SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1 2025-02-16 as syk1
+import fdb/SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1 2025-05-16 as syk2
+import fdb/SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1 2025-08-16 as syk3
+import fdb/SYKEFRAVAR_SYKEFRAVAR_DAGSVERK1 2025-11-16 as syk4
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBEIDSFORHOLD_PERSON
+import fdb/ARBEIDSFORHOLD_PERSON as pid
+
+// Manglende i et kvartal = jobben var ikke aktiv eller hadde ikke fravær
+replace avt1 = 0 if sysmiss(avt1)
+replace avt2 = 0 if sysmiss(avt2)
+replace avt3 = 0 if sysmiss(avt3)
+replace avt4 = 0 if sysmiss(avt4)
+replace syk1 = 0 if sysmiss(syk1)
+replace syk2 = 0 if sysmiss(syk2)
+replace syk3 = 0 if sysmiss(syk3)
+replace syk4 = 0 if sysmiss(syk4)
+generate avt = avt1 + avt2 + avt3 + avt4
+generate syk = syk1 + syk2 + syk3 + syk4
+
+textblock
+# Sykefravær etter landbakgrunn og yrke 2025 (H2, versjon 1)
+
+## 0a. Kontroll på jobbnivå: avtalte dagsverk og sykefraværsdagsverk per kvartal 2025 (sum)
+Summene per kvartal skal være omtrent like store. Er ett kvartal nesten tomt, er datoen feil for
+den akkumulerte variabelen. Kontinuerlige variabler er winsorisert av microdata.no, så summene er
+bare en grov kontroll.
+endblock
+summarize avt1 avt2 avt3 avt4 syk1 syk2 syk3 syk4
+
+collapse (sum) avt syk, by(pid)
+merge avt syk into syss
+use syss
+
+// =====================================================================
+// 3. Avledede variabler
+// =====================================================================
+// Minst 20 avtalte dagsverk i 2025, ellers blir prosenten svært usikker
+keep if !sysmiss(avt)
+keep if avt >= 20
+replace syk = 0 if sysmiss(syk)
+
+// Sykefraværsprosent per person (0–100)
+generate sfp = 100 * syk / avt
+replace sfp = 100 if sfp > 100
+
+// Noe legemeldt fravær, og høyt fravær (20 % eller mer, omtrent 10 uker eller mer på heltid)
+generate noefrav = 0
+replace noefrav = 1 if sfp > 0
+assign-labels noefrav jatxt
+generate hoyfrav = 0
+replace hoyfrav = 1 if sfp >= 20
+assign-labels hoyfrav jatxt
+
+// Yrkesgrupper som i H8
+generate yrkesgr = 9
+replace yrkesgr = 6 if inlist(yrke, '2261', '2262', '2263', '2264', '2265', '2266', '2267', '2269', '2634')
+replace yrkesgr = 6 if inlist(yrke, '3211', '3212', '3213', '3214', '3251', '3254', '3256', '3257', '3258', '3259')
+replace yrkesgr = 1 if inlist(yrke, '2211', '2212')
+replace yrkesgr = 2 if inlist(yrke, '2221', '2222', '2223')
+replace yrkesgr = 3 if yrke == '2224'
+replace yrkesgr = 4 if yrke == '5321'
+replace yrkesgr = 5 if inlist(yrke, '5322', '5329')
+assign-labels yrkesgr yrkesgrtxt
+
+generate pleie = 0
+replace pleie = 1 if inlist(yrkesgr, 4, 5)
+assign-labels pleie jatxt
+
+// Yrke på tosiffernivå (STYRK08, 40 grupper) som kontroll i regresjonene. Ukjent yrke (XXXX) blir
+// manglende, så en liten kategori ikke fjerner hele kontrollvariabelen (tiltak 14).
+generate yrke2 = substr(yrke, 1, 2) if yrke != 'XXXX'
+
+// Landgruppe
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+assign-labels innv innvtxt
+
+// Botid
+generate botid = 2025 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 5
+replace botgr = 2 if invkat == 'B' & botid >= 5 & botid < 10
+replace botgr = 3 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 4 if invkat == 'B' & botid >= 20
+assign-labels botgr botgrtxt
+
+generate aldgr = 4
+replace aldgr = 1 if alder < 30
+replace aldgr = 2 if alder >= 30 & alder < 45
+replace aldgr = 3 if alder >= 45 & alder < 60
+assign-labels aldgr aldgrtxt
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+assign-labels kvinne jatxt
+
+generate arbfylke = substr(arbkomm, 1, 2)
+assign-labels arbfylke fylketxt
+
+// =====================================================================
+// 4. Tabeller
+// Snitt av sykefraværsprosent per person. Prosenten er begrenset til 0–100, så winsoriseringen
+// påvirker lite. Andeler vises som radprosent.
+// =====================================================================
+textblock
+Lønnstakere 16–69 år i november 2025 med minst 20 avtalte dagsverk i 2025. Sykefraværsprosenten er
+legemeldt fravær i hele 2025 for hver person. Snittet er per person og ikke vektet etter dagsverk
+som i SSBs statistikk. Tallene er støylagt.
+
+## 1. Kontroll: sykefraværsprosent etter kjønn (snitt per person)
+Kvinner har høyere sykefravær enn menn. Nivået kan sammenlignes grovt med SSBs statistikk over
+legemeldt sykefravær for 2025, men vil avvike fordi snittet er per person.
+endblock
+tabulate kvinne, summarize(sfp) mean
+summarize sfp avt syk
+
+textblock
+## 2. Sykefraværsprosent etter landgruppe (snitt per person)
+endblock
+tabulate lgr, summarize(sfp) mean
+
+textblock
+## 3. Andel med noe legemeldt fravær og med høyt fravær (20 %+) etter landgruppe (radprosent)
+endblock
+tabulate lgr noefrav, rowpct
+tabulate lgr hoyfrav, rowpct
+
+textblock
+## 4. Sykefraværsprosent etter landgruppe og kjønn (snitt per person)
+endblock
+tabulate lgr kvinne, summarize(sfp) mean
+
+textblock
+## 5. Sykefraværsprosent etter yrkesgruppe og innvandrerstatus (snitt per person)
+Er fraværet høyere for innvandrere også innenfor samme yrke?
+endblock
+tabulate yrkesgr innv, summarize(sfp) mean
+
+textblock
+## 6. Høyt fravær (20 %+) etter yrkesgruppe og innvandrerstatus (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate yrkesgr hoyfrav innv, rowpct
+
+textblock
+## 7. Pleie- og omsorgsyrkene: sykefraværsprosent etter landgruppe (snitt per person)
+Helsefagarbeidere og andre pleie- og omsorgsarbeidere.
+endblock
+tabulate lgr if pleie == 1, summarize(sfp) mean
+
+textblock
+## 8. Innvandrere: sykefraværsprosent etter botid og landgruppe (snitt per person)
+endblock
+tabulate lgr botgr if innv == 1 & botgr != 9, summarize(sfp) mean
+
+textblock
+## 9. Sykefraværsprosent etter aldersgruppe og innvandrerstatus (snitt per person)
+endblock
+tabulate aldgr innv, summarize(sfp) mean
+
+textblock
+## 10. Sykefraværsprosent etter arbeidsfylke og innvandrerstatus (snitt per person)
+endblock
+tabulate arbfylke innv, summarize(sfp) mean
+
+textblock
+## 11. Akershus (arbeidssted): sykefraværsprosent etter yrkesgruppe og innvandrerstatus (snitt per person)
+endblock
+tabulate yrkesgr innv if arbfylke == '32', summarize(sfp) mean
+
+// =====================================================================
+// 5. Regresjoner: skyldes forskjellen landbakgrunn eller yrke?
+// =====================================================================
+textblock
+## 12. Lineær regresjon: sykefraværsprosent etter landgruppe, med kontroll for alder og kjønn
+Koeffisientene er forskjellen i prosentpoeng fra ikke-innvandrere med samme alder og kjønn.
+Kontinuerlige variabler er winsorisert.
+endblock
+regress sfp i.lgr i.aldgr kvinne if !sysmiss(yrke2)
+
+textblock
+## 13. Samme modell med kontroll for yrke (40 yrkesgrupper på tosiffernivå)
+Blir koeffisientene for landgruppene mye mindre enn i modell 12, skyldes en stor del av forskjellen
+at innvandrere jobber i yrker med høyt fravær. Det som står igjen, er forskjellen innenfor samme yrke.
+endblock
+regress sfp i.lgr i.aldgr kvinne if !sysmiss(yrke2), control(i.yrke2)
+
+textblock
+## 14. Med botid i stedet for landgruppe, og kontroll for yrke
+Referanse: ikke-innvandrere.
+endblock
+regress sfp i.botgr i.aldgr kvinne if !sysmiss(yrke2) & botgr != 9, control(i.yrke2)
+
+textblock
+## 15. Logistisk regresjon: høyt fravær (20 %+), med kontroll for alder, kjønn og yrke (oddsratio)
+endblock
+logit hoyfrav i.lgr i.aldgr kvinne if !sysmiss(yrke2), control(i.yrke2) or
+
+textblock
+## 16. Bare helse- og omsorgsyrkene: sykefraværsprosent etter landgruppe og yrkesgruppe
+Referanse: ikke-innvandrere og leger.
+endblock
+regress sfp i.lgr i.yrkesgr i.aldgr kvinne if yrkesgr <= 6
+
+citation

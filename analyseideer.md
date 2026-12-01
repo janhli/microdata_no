@@ -183,7 +183,7 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 | # | Analyse | Spørsmål i temaet | Prioritet | Status |
 |---|---|---|---|---|
 | H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | Ikke startet |
-| H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | Ikke startet |
+| H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt` |
 | H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | Ikke startet |
 | H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
 | H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
@@ -206,6 +206,36 @@ Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i 
   `SYKEFRAVAR_AVTALTE_DAGSVERK1` (går til 2026-03).
 - **Problemstilling:** Skyldes forskjellene landbakgrunn eller yrkessammensetning
   (`ARBLONN_ARB_YRKE_STYRK08`)?
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt`. Lønnstakere 16–69 år
+  november 2025. Legemeldt sykefraværsprosent per person for hele 2025 (fire kvartaler, alle jobber,
+  summert per person fra jobbdata). Tabeller etter landgruppe, botid, yrkesgruppe (som H8), alder og
+  arbeidsfylke. Regresjoner med og uten kontroll for yrke på tosiffernivå.
+
+### H2 – resultat (2026-12-01)
+
+Resultat: `analyser/eldre_innvandrere/res_sykefravar_landbakgrunn.txt`. 2,64 mill. lønnstakere. Legemeldt
+sykefravær 2025, snitt per person 4,95 % (menn 3,6 %, kvinner 6,4 %).
+
+- **Litt høyere fravær uten kontroll for yrke:** Innvandrere fra Øst-Europa og Asia har 5,8 %, Afrika
+  5,2 %, mot 4,8 % for ikke-innvandrere. Flere har noe legemeldt fravær (42–44 % mot 35 %), men nesten
+  like mange har høyt fravær (9 % mot 8 %).
+- **Yrket forklarer nesten hele forskjellen:** Med samme alder og kjønn har Øst-Europa +0,77 prosentpoeng,
+  Asia +0,66 og Afrika +0,48. Med kontroll for yrke (40 grupper) blir det −0,01 (Øst-Europa), +0,19
+  (Asia) og −0,48 (Afrika). Innenfor samme yrke har alle landgrupper lavere odds for høyt fravær
+  (OR 0,82–0,98).
+- **Lavere fravær i helse- og omsorgsyrkene:** Innvandrere som er helsefagarbeidere har 8,0 %, mot 9,7 %
+  for andre helsefagarbeidere (høyt fravær 13 % mot 17 %). Innenfor helse og omsorg har alle
+  landgrupper lavere fravær enn ikke-innvandrere, mest Afrika (−1,6 prosentpoeng).
+- **Fraværet øker med botid:** Innvandrere med under 5 års botid har 1,9 prosentpoeng lavere fravær enn
+  ikke-innvandrere i samme yrke. Med 20 års botid eller mer har de 1,1 prosentpoeng høyere. Blant
+  asiatiske innvandrere går snittet fra 2,3 % til 7,6 %. Det kan være slitasje, men også at
+  nyankomne er friskere (selektert), har midlertidige jobber eller ikke kjenner ordningene.
+- **Eldre innvandrere:** 60–69 år har 7,3 % mot 5,7 % for ikke-innvandrere.
+- **Geografi:** Forskjellen er størst i Oslo (5,4 % mot 3,8 %) og Akershus (6,1 % mot 4,7 %). I Nordland,
+  Troms og Finnmark har innvandrere lavere fravær enn andre. I Akershus har innvandrere høyere fravær
+  i de fleste yrkesgrupper, også utenfor helse og omsorg (5,8 % mot 4,4 %).
+- **Forbehold:** Snittet er per person, ikke vektet etter dagsverk, og bare legemeldt fravær. Egenmeldinger
+  er ikke med. Sammenhengen med botid kan skyldes hvem som blir værende i Norge og i arbeid.
 
 ## H3. Dødelighet etter landbakgrunn
 

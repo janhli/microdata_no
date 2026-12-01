@@ -89,6 +89,8 @@ Når du bruker eksemplene, legg merke til dette:
   hele landet etter fylke og Akershus (uten Gran) etter kommune. Analyse H6.
 - `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt`: innvandrere i helse- og omsorgsyrker
   2015–2025, hele landet og Akershus (arbeidssted). Analyse H8.
+- `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt`: legemeldt sykefravær 2025 etter landbakgrunn
+  og yrke, fra jobbdata summert per person. Analyse H2.
 - `analyseideer.md`: forslag til videre analyser basert på fødselsdatasettet, med status. Oppdater
   statusen når en analyse starter eller er ferdig.
 
