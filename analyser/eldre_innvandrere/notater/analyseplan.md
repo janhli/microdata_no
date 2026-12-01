@@ -17,7 +17,7 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 |---|---|---|---|---|
 | H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | **Kjørt v1:** `analyser/eldre_innvandrere/skript/ufore_aap_landbakgrunn.txt` |
 | H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/sykefravar_landbakgrunn.txt` |
-| H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | Ikke startet |
+| H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/dodelighet_landbakgrunn.txt` |
 | H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
 | H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
 | H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_framover.txt` |
@@ -105,10 +105,27 @@ sykefravær 2025, snitt per person 4,95 % (menn 3,6 %, kvinner 6,4 %).
 
 ## H3. Dødelighet etter landbakgrunn
 
-- **Mål:** Bosatte 50+ per 1.1.2015 følges til 1.1.2026 med `BEFOLKNING_DOEDS_DATO`. Kaplan-Meier/Cox
+- **Mål:** Bosatte 50+ per 1.1.2016 følges til 1.1.2026 med `BEFOLKNING_DOEDS_DATO`. Kaplan-Meier/Cox
   etter landgruppe og botid.
 - **Forbehold:** Noen flytter ut av landet før de dør (laks-bias), så dødeligheten blir for lav for
   innvandrere.
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/skript/dodelighet_landbakgrunn.txt`. Bosatte 50+ 1.1.2016,
+  fulgt til 1.1.2026, sensurert ved utvandring (kodesnutten overlevelse.txt). Andel døde etter landgruppe,
+  alder, kjønn og botid, Kaplan-Meier for 70–79 år, Cox med og uten utdanning, botid blant innvandrere,
+  og robusthet for 50–79 år. Landgruppe og botid er 0/1-dummyer fordi `i.` ikke er testet i `cox`.
+
+### H3 – resultat (2026-12-01)
+
+- Med alder og kjønn i Cox-modellen (C5) var hasardratioen mot ikke-innvandrere 0,75 for Asia og 0,81
+  for Afrika. Blant 50–79-åringer ved oppstart (C8) var de tilsvarende estimatene 0,85 og 0,93.
+- Innenfor innvandrergruppen (C7) var hasardratioen 1,14 ved 20–29 års botid og 1,20 ved 30+ år,
+  sammenlignet med under 10 år, justert for alder, kjønn og landgruppe. Dette er en sammenligning av
+  grupper med ulik botid ved oppstart.
+- I C0 ble 18,8 % fra Øst-Europa og 0,3 % av ikke-innvandrerne sensurert ved registrert utvandring.
+  Etterprøv følsomheten for utvandring og mulig manglende registrering av dødsfall i utlandet.
+  Kaplan–Meier-kurvene for 70–79-åringer kan hentes separat fra microdata.no.
+
+[Resultatutskrift](../resultat/res_dodelighet_landbakgrunn) · [Samlet arbeidsnotat](arbeidsnotat.md)
 
 ## H4. Hvem bor på sykehjem?
 

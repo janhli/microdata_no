@@ -1,0 +1,502 @@
+// =====================================================================
+// Dødelighet etter landbakgrunn og botid, 2016–2025
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H3)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Har innvandrere lavere dødelighet enn andre («healthy immigrant»-effekten), og
+// forsvinner fordelen med botiden? H1 og H2 viste at sykefravær og uføretrygd øker med botid.
+//
+// Populasjon: bosatte 50 år og eldre 1.1.2016 (alder ved utgangen av 2015), fulgt til 1.1.2026.
+// Hendelse: død (BEFOLKNING_DOEDS_DATO). Sensurering: utvandring (første 1.1. med status 3) og
+// slutten av perioden. Bygger på skillens kodesnutt overlevelse.txt (testet).
+//
+// Forbehold («laks-bias»): Innvandrere som blir syke, flytter oftere tilbake og dør i utlandet. De
+// som flytter, sensureres her, men noen dør i utlandet uten at de er registrert som utvandret. De
+// står da som levende bosatte (jf. H6: 35 % av asiatiske innvandrere 87+ i 2016 stod som bosatt i
+// 2026). Begge deler gjør dødeligheten for innvandrere for lav. Modell C5 viser resultatet bare for
+// 50–79 år, der dette betyr minst.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_STATUSKODE, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_DOEDS_DATO, BEFOLKNING_KOMMNR_FORMELL,
+//   NUDB_BU
+//
+// Laget 2026-12-01, v1. Landgrupper som i de andre skriptene om eldre innvandrere.
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Populasjon: bosatte 50+ 1.1.2016
+// ---------------------------------------------------------------------
+create-dataset dod
+
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 10 år' 2 '10–19 år' 3 '20–29 år' 4 '30 år og mer' 9 'Ukjent'
+define-labels aldgrtxt 1 '50–59 år' 2 '60–69 år' 3 '70–79 år' 4 '80 år og over'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_STATUSKODE
+import fdb/BEFOLKNING_STATUSKODE 2016-01-01 as regstat
+keep if regstat == '1'
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2015 - int(faarmnd/100)
+keep if alder >= 50
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/NUDB_BU
+import fdb/NUDB_BU 2015-10-01 as nus
+
+// ---------------------------------------------------------------------
+// 2. Dødsdato (ÅÅÅÅMMDD) til dager siden 1970
+// ---------------------------------------------------------------------
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_DOEDS_DATO
+import fdb/BEFOLKNING_DOEDS_DATO as doddato
+generate dag_aar = int(doddato/10000)
+generate dag_mnd = int(doddato/100) - dag_aar*100
+generate dag_dag = doddato - int(doddato/100)*100
+generate doddag = date(dag_aar, dag_mnd, dag_dag)
+
+// ---------------------------------------------------------------------
+// 3. Første 1.1. som utvandret (utv_aar 0 = aldri i perioden)
+// ---------------------------------------------------------------------
+for aar in 2017 : 2026
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+let dato = $aar ++ "-01-01"
+let svar = s ++ $aar
+import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+end
+generate utv_aar = 0
+generate utv_dag = date(2026, 1, 1)
+replace utv_dag = date(2017, 1, 1) if s2017 == '3' & utv_aar == 0
+replace utv_aar = 2017 if s2017 == '3' & utv_aar == 0
+replace utv_dag = date(2018, 1, 1) if s2018 == '3' & utv_aar == 0
+replace utv_aar = 2018 if s2018 == '3' & utv_aar == 0
+replace utv_dag = date(2019, 1, 1) if s2019 == '3' & utv_aar == 0
+replace utv_aar = 2019 if s2019 == '3' & utv_aar == 0
+replace utv_dag = date(2020, 1, 1) if s2020 == '3' & utv_aar == 0
+replace utv_aar = 2020 if s2020 == '3' & utv_aar == 0
+replace utv_dag = date(2021, 1, 1) if s2021 == '3' & utv_aar == 0
+replace utv_aar = 2021 if s2021 == '3' & utv_aar == 0
+replace utv_dag = date(2022, 1, 1) if s2022 == '3' & utv_aar == 0
+replace utv_aar = 2022 if s2022 == '3' & utv_aar == 0
+replace utv_dag = date(2023, 1, 1) if s2023 == '3' & utv_aar == 0
+replace utv_aar = 2023 if s2023 == '3' & utv_aar == 0
+replace utv_dag = date(2024, 1, 1) if s2024 == '3' & utv_aar == 0
+replace utv_aar = 2024 if s2024 == '3' & utv_aar == 0
+replace utv_dag = date(2025, 1, 1) if s2025 == '3' & utv_aar == 0
+replace utv_aar = 2025 if s2025 == '3' & utv_aar == 0
+replace utv_dag = date(2026, 1, 1) if s2026 == '3' & utv_aar == 0
+replace utv_aar = 2026 if s2026 == '3' & utv_aar == 0
+
+// ---------------------------------------------------------------------
+// 4. Hendelse og tid
+// ---------------------------------------------------------------------
+generate dod_i_perioden = 0
+replace dod_i_perioden = 1 if !sysmiss(doddato) & doddato >= 20160101 & doddato < 20260101
+generate sensur = 0
+replace sensur = 1 if utv_aar > 0 & dod_i_perioden == 0
+replace sensur = 1 if utv_aar > 0 & dod_i_perioden == 1 & doddag >= utv_dag
+assign-labels sensur jatxt
+generate hendelse = dod_i_perioden
+replace hendelse = 0 if sensur == 1
+assign-labels hendelse jatxt
+generate dager = date(2026, 1, 1) - date(2016, 1, 1)
+replace dager = doddag - date(2016, 1, 1) if hendelse == 1
+replace dager = utv_dag - date(2016, 1, 1) if sensur == 1
+generate aar = dager / 365.25
+
+// ---------------------------------------------------------------------
+// 5. Forklaringsvariabler
+// cox er ikke testet med i.-variabler, så kategoriene lages som 0/1-dummyer.
+// ---------------------------------------------------------------------
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+generate l_norden = 0
+replace l_norden = 1 if lgr == 1
+generate l_vest = 0
+replace l_vest = 1 if lgr == 2
+generate l_ost = 0
+replace l_ost = 1 if lgr == 3
+generate l_asia = 0
+replace l_asia = 1 if lgr == 4
+generate l_afrika = 0
+replace l_afrika = 1 if lgr == 5
+generate l_latin = 0
+replace l_latin = 1 if lgr == 6
+
+// Botid 1.1.2016
+generate botid = 2016 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 10
+replace botgr = 2 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 3 if invkat == 'B' & botid >= 20 & botid < 30
+replace botgr = 4 if invkat == 'B' & botid >= 30
+assign-labels botgr botgrtxt
+// Dummyer for innvandrere, referanse: under 10 års botid
+generate b10_19 = 0
+replace b10_19 = 1 if botgr == 2
+generate b20_29 = 0
+replace b20_29 = 1 if botgr == 3
+generate b30 = 0
+replace b30 = 1 if botgr == 4
+
+generate aldgr = 4
+replace aldgr = 1 if alder < 60
+replace aldgr = 2 if alder >= 60 & alder < 70
+replace aldgr = 3 if alder >= 70 & alder < 80
+assign-labels aldgr aldgrtxt
+
+generate mann = 0
+replace mann = 1 if kjonn == '1'
+
+// Utdanning 1.10.2015. Referanse: grunnskole.
+generate nus1 = substr(nus, 1, 1)
+generate u_ingen = 1
+replace u_ingen = 0 if inlist(nus1, '1', '2', '3', '4', '5', '6', '7', '8')
+generate u_vgs = 0
+replace u_vgs = 1 if inlist(nus1, '3', '4', '5')
+generate u_hoy = 0
+replace u_hoy = 1 if inlist(nus1, '6', '7', '8')
+
+// Akershus 1.1.2016 (gammel fylkesinndeling, fylke 02)
+generate akershus = 0
+replace akershus = 1 if substr(kommune, 1, 2) == '02'
+
+// ---------------------------------------------------------------------
+// 6. Tabeller
+// ---------------------------------------------------------------------
+# Dødelighet etter landbakgrunn og botid, 2016–2025 (H3, versjon 1)
+
+Bosatte 50 år og eldre 1.1.2016, fulgt til 1.1.2026. Personer som utvandret, er sensurert 1.1. året de
+først står som utvandret. Tallene er støylagt av microdata.no.
+
+## C0. Kontroll: død og utvandring i perioden etter landgruppe (radprosent)
+Ikke-innvandrere utvandrer nesten aldri. Høy andel utvandret i en gruppe betyr at mange dødsfall kan
+skje utenfor Norge.
+tabulate lgr hendelse, rowpct
+
+lgr; 0 - Nei; 1 - Ja; Total
+0 - Ikke innvandrer; 77.20156815280328; 22.798612676625144; 100
+1 - Innv. Norden; 81.4174192560845; 18.620848002449105; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 84.67155718572857; 15.335111703901301; 100
+3 - Innv. Øst-Europa; 91.45074168517452; 8.521839269556635; 100
+4 - Innv. Asia med Tyrkia; 91.18334773547501; 8.803944492451583; 100
+5 - Innv. Afrika; 91.18173679498658; 8.836168307967771; 100
+6 - Innv. Latin-Amerika, uoppgitt; 91.81443668278703; 8.275120902740461; 100
+Total; 78.10962144412385; 21.89048919296879; 100
+
+tabulate lgr sensur, rowpct
+
+lgr; 0 - Nei; 1 - Ja; Total
+0 - Ikke innvandrer; 99.68457339048344; 0.3152457801971401; 100
+1 - Innv. Norden; 88.52026173803237; 11.510350897332874; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 88.06213954728806; 11.931193119311931; 100
+3 - Innv. Øst-Europa; 81.2004716334421; 18.799528366557897; 100
+4 - Innv. Asia med Tyrkia; 95.03062962303957; 4.992247273836456; 100
+5 - Innv. Afrika; 92.39237447417882; 7.6523762642083595; 100
+6 - Innv. Latin-Amerika, uoppgitt; 90.82108282538545; 9.30441018286124; 100
+Total; 98.78310463762263; 1.2173932284679831; 100
+
+
+## C1. Andel døde i løpet av ti år etter landgruppe og alder 1.1.2016 (radprosent)
+Les kolonnen «Ja». Sensurerte (utvandrede) står som «Nei», så andelene er litt for lave for grupper
+med mye utvandring.
+tabulate lgr hendelse aldgr, rowpct
+
+lgr; aldgr; 0 - Nei; 1 - Ja; Total
+0 - Ikke innvandrer; 1 - 50–59 år; 95.18913033679036; 4.812603372411139; 100
+0 - Ikke innvandrer; 2 - 60–69 år; 86.99670476294429; 13.004048003944499; 100
+0 - Ikke innvandrer; 3 - 70–79 år; 66.80528072299832; 33.19619598924953; 100
+0 - Ikke innvandrer; 4 - 80 år og over; 20.39000994106035; 79.61375918134661; 100
+1 - Innv. Norden; 1 - 50–59 år; 95.763979801758; 4.2173181223115765; 100
+1 - Innv. Norden; 2 - 60–69 år; 88.41012329656067; 11.576898118105127; 100
+1 - Innv. Norden; 3 - 70–79 år; 69.98216762433128; 29.978204874182683; 100
+1 - Innv. Norden; 4 - 80 år og over; 25.492382014121144; 74.43329617242661; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 1 - 50–59 år; 96.51228867736894; 3.47350475919875; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 2 - 60–69 år; 89.53158268275372; 10.480246037378755; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 3 - 70–79 år; 71.32486388384756; 28.533978624722728; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 4 - 80 år og over; 27.904191616766468; 72.45508982035928; 100
+3 - Innv. Øst-Europa; 1 - 50–59 år; 96.32853746020231; 3.6674323943094347; 100
+3 - Innv. Øst-Europa; 2 - 60–69 år; 90.48777520982848; 9.427076997932126; 100
+3 - Innv. Øst-Europa; 3 - 70–79 år; 68.19699499165276; 31.636060100166944; 100
+3 - Innv. Øst-Europa; 4 - 80 år og over; 36.21517771373679; 63.976945244956774; 100
+4 - Innv. Asia med Tyrkia; 1 - 50–59 år; 96.71543375231815; 3.2969297341850403; 100
+4 - Innv. Asia med Tyrkia; 2 - 60–69 år; 89.90738088417837; 10.07352239090996; 100
+4 - Innv. Asia med Tyrkia; 3 - 70–79 år; 71.4694929819536; 28.673732454883986; 100
+4 - Innv. Asia med Tyrkia; 4 - 80 år og over; 45.61717352415027; 54.47227191413238; 100
+5 - Innv. Afrika; 1 - 50–59 år; 95.3734302709848; 4.65300727032386; 100
+5 - Innv. Afrika; 2 - 60–69 år; 88.95161290322581; 11.25; 100
+5 - Innv. Afrika; 3 - 70–79 år; 74.5958429561201; 25.86605080831409; 100
+5 - Innv. Afrika; 4 - 80 år og over; 48.85496183206107; 50.76335877862596; 100
+6 - Innv. Latin-Amerika, uoppgitt; 1 - 50–59 år; 97.18601895734596; 2.7843601895734595; 100
+6 - Innv. Latin-Amerika, uoppgitt; 2 - 60–69 år; 90.72890025575448; 9.462915601023019; 100
+6 - Innv. Latin-Amerika, uoppgitt; 3 - 70–79 år; 74.38524590163935; 25.614754098360656; 100
+6 - Innv. Latin-Amerika, uoppgitt; 4 - 80 år og over; 42.20779220779221; 57.79220779220779; 100
+Total; Total; 78.10926366321314; 21.890183153465777; 100
+
+
+## C2. Innvandrere: andel døde etter botid og alder (radprosent)
+tabulate botgr hendelse aldgr if innv == 1 & botgr != 9, rowpct
+
+botgr; aldgr; 0 - Nei; 1 - Ja; Total
+1 - Under 10 år; 1 - 50–59 år; 97.02697138151122; 2.956557545810171; 100
+1 - Under 10 år; 2 - 60–69 år; 93.87793427230046; 6.065727699530516; 100
+1 - Under 10 år; 3 - 70–79 år; 77.09772951628825; 22.40868706811451; 100
+1 - Under 10 år; 4 - 80 år og over; 41.935483870967744; 56.98924731182796; 100
+2 - 10–19 år; 1 - 50–59 år; 96.28353690364338; 3.669485332498173; 100
+2 - 10–19 år; 2 - 60–69 år; 90.625; 9.486607142857142; 100
+2 - 10–19 år; 3 - 70–79 år; 74.13333333333334; 25.8; 100
+2 - 10–19 år; 4 - 80 år og over; 48.74791318864774; 50.751252086811355; 100
+3 - 20–29 år; 1 - 50–59 år; 96.06164383561644; 3.9694894146948942; 100
+3 - 20–29 år; 2 - 60–69 år; 89.44927536231884; 10.597101449275362; 100
+3 - 20–29 år; 3 - 70–79 år; 70.52919708029196; 29.607664233576642; 100
+3 - 20–29 år; 4 - 80 år og over; 42.270531400966185; 57.2463768115942; 100
+4 - 30 år og mer; 1 - 50–59 år; 95.74685484385977; 4.272303467654384; 100
+4 - 30 år og mer; 2 - 60–69 år; 88.28971580453894; 11.735841341239011; 100
+4 - 30 år og mer; 3 - 70–79 år; 69.94496290978704; 30.086942649756722; 100
+4 - 30 år og mer; 4 - 80 år og over; 27.97029702970297; 71.96369636963696; 100
+Total; Total; 88.24008069939475; 11.76193678547411; 100
+
+
+## C3. Andel døde etter landgruppe og kjønn, 70–79 år 1.1.2016 (radprosent)
+tabulate lgr hendelse mann if aldgr == 3, rowpct
+
+lgr; mann; 0 - Nei; 1 - Ja; Total
+0 - Ikke innvandrer; 0; 70.6040819540288; 29.396480453525452; 100
+0 - Ikke innvandrer; 1; 62.602389556109785; 37.39885435649291; 100
+1 - Innv. Norden; 0; 74.6515397082658; 25.12155591572123; 100
+1 - Innv. Norden; 1; 62.621111677715454; 37.786843447220804; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 0; 74.68109779667569; 25.00966370313104; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 1; 67.83452933727311; 32.29210637399747; 100
+3 - Innv. Øst-Europa; 0; 72.2900215362527; 27.853553481694185; 100
+3 - Innv. Øst-Europa; 1; 62.91126620139581; 36.59022931206381; 100
+4 - Innv. Asia med Tyrkia; 0; 75.80275229357798; 24.541284403669724; 100
+4 - Innv. Asia med Tyrkia; 1; 66.93363844393593; 32.951945080091534; 100
+5 - Innv. Afrika; 0; 80.95238095238095; 21.568627450980394; 100
+5 - Innv. Afrika; 1; 70.13752455795678; 28.88015717092338; 100
+6 - Innv. Latin-Amerika, uoppgitt; 0; 79.3103448275862; 22.60536398467433; 100
+6 - Innv. Latin-Amerika, uoppgitt; 1; 68; 32; 100
+Total; Total; 66.99677943333764; 33.002377486384255; 100
+
+
+## C4. Akershus (bosted 2016, gammel inndeling): andel døde etter landgruppe og alder (radprosent)
+tabulate lgr hendelse aldgr if akershus == 1, rowpct
+
+lgr; aldgr; 0 - Nei; 1 - Ja; Total
+0 - Ikke innvandrer; 1 - 50–59 år; 95.76509438172162; 4.236393115861187; 100
+0 - Ikke innvandrer; 2 - 60–69 år; 88.03336657901895; 11.96663342098105; 100
+0 - Ikke innvandrer; 3 - 70–79 år; 68.89424542154988; 31.100213337766327; 100
+0 - Ikke innvandrer; 4 - 80 år og over; 21.618877230308012; 78.40529955031188; 100
+1 - Innv. Norden; 1 - 50–59 år; 96.579476861167; 3.420523138832998; 100
+1 - Innv. Norden; 2 - 60–69 år; 89.09710391822829; 10.81771720613288; 100
+1 - Innv. Norden; 3 - 70–79 år; 73.2394366197183; 26.643192488262912; 100
+1 - Innv. Norden; 4 - 80 år og over; 27.0042194092827; 71.72995780590718; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 1 - 50–59 år; 97.09455890121501; 2.6941362916006337; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 2 - 60–69 år; 90.19448946515396; 9.40032414910859; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 3 - 70–79 år; 75.1231527093596; 25; 100
+2 - Innv. Vest-Europa, N-Amerika, Oseania; 4 - 80 år og over; 27.602905569007262; 71.42857142857143; 100
+3 - Innv. Øst-Europa; 1 - 50–59 år; 96.58983264919482; 3.252289232712346; 100
+3 - Innv. Øst-Europa; 2 - 60–69 år; 92.1; 7.9; 100
+3 - Innv. Øst-Europa; 3 - 70–79 år; 69.43620178041543; 30.86053412462908; 100
+3 - Innv. Øst-Europa; 4 - 80 år og over; 42.016806722689076; 60.50420168067227; 100
+4 - Innv. Asia med Tyrkia; 1 - 50–59 år; 96.7733608673206; 3.3557046979865772; 100
+4 - Innv. Asia med Tyrkia; 2 - 60–69 år; 90.4052443384982; 8.99880810488677; 100
+4 - Innv. Asia med Tyrkia; 3 - 70–79 år; 70.51482059282371; 28.0811232449298; 100
+4 - Innv. Asia med Tyrkia; 4 - 80 år og over; 35.39325842696629; 61.235955056179776; 100
+5 - Innv. Afrika; 1 - 50–59 år; 95.59228650137742; 4.820936639118457; 100
+5 - Innv. Afrika; 2 - 60–69 år; 88.11475409836065; 13.524590163934427; 100
+5 - Innv. Afrika; 3 - 70–79 år; 78.26086956521739; 22.82608695652174; 100
+5 - Innv. Afrika; 4 - 80 år og over; 35.8974358974359; 51.282051282051285; 100
+6 - Innv. Latin-Amerika, uoppgitt; 1 - 50–59 år; 97.6798143851508; 3.7122969837587005; 100
+6 - Innv. Latin-Amerika, uoppgitt; 2 - 60–69 år; 95.1219512195122; 7.926829268292683; 100
+6 - Innv. Latin-Amerika, uoppgitt; 3 - 70–79 år; 82.14285714285714; 17.857142857142858; 100
+6 - Innv. Latin-Amerika, uoppgitt; 4 - 80 år og over; 52; 44; 100
+Total; Total; 80.36748701243718; 19.63301107242652; 100
+
+
+## Overlevelseskurver etter landgruppe, 70–79 år 1.1.2016
+Figuren kommer ikke med når hele utskriften kopieres. Kopier den for seg, eller åpne den i Vega-editoren.
+kaplan-meier hendelse aar if aldgr == 3, by(lgr)
+
+// ---------------------------------------------------------------------
+// 7. Cox-regresjoner (tid i dager)
+// Koeffisienter under 0 og hazardrater under 1 betyr lavere dødelighet enn referansen.
+// ---------------------------------------------------------------------
+## C5. Cox-regresjon: dødelighet etter landgruppe, med alder og kjønn (hazardrater)
+Referanse: ikke-innvandrere. Kjøres også uten hazard-opsjonen for å vise standardfeil.
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann, hazard
+
+; Verdi
+Antall obs; 1807718
+Antall hendelser; 395715
+Concordance; 0.815809
+Akkumulert overlevelsestid; 5845963904
+Log likelihood; -5337543.950971
+LR chi2(8); 627491.048
+Prob > chi2; 0
+LLR Dist; chi squared
+LLR df; 8
+
+; Hazardratio; Std.feil; z; P>|z|; [95% Konf.; intervall]
+l_norden; 0.952231; ; -3.391092; 0.000696; 0.92567; 0.979555
+l_vest; 0.848891; ; -11.047096; 0; 0.824572; 0.873926
+l_ost; 0.888977; ; -6.52784; 0; 0.858114; 0.92095
+l_asia; 0.749162; ; -16.90571; 0; 0.724493; 0.77467
+l_afrika; 0.807543; ; -6.704239; 0; 0.758623; 0.859618
+l_latin; 0.757406; ; -5.941341; 0; 0.691068; 0.830111
+alder; 1.127683; ; 758.530281; 0; 1.127333; 1.128033
+mann; 1.358953; ; 95.078625; 0; 1.350388; 1.367573
+
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann
+
+; Verdi
+Antall obs; 1807718
+Antall hendelser; 395715
+Concordance; 0.815809
+Akkumulert overlevelsestid; 5845963904
+Log likelihood; -5337543.950971
+LR chi2(8); 627491.048
+Prob > chi2; 0
+LLR Dist; chi squared
+LLR df; 8
+
+; Coef.; Std.feil; z; P>|z|; [95% Konf.; intervall]
+l_norden; -0.048947; 0.014434; -3.391092; 0.000696; -0.077238; -0.020657
+l_vest; -0.163825; 0.01483; -11.047096; 0; -0.192891; -0.134759
+l_ost; -0.117684; 0.018028; -6.52784; 0; -0.153018; -0.08235
+l_asia; -0.288801; 0.017083; -16.90571; 0; -0.322283; -0.255319
+l_afrika; -0.213759; 0.031884; -6.704239; 0; -0.276251; -0.151267
+l_latin; -0.277856; 0.046767; -5.941341; 0; -0.369517; -0.186195
+alder; 0.120165; 0.000158; 758.530281; 0; 0.119855; 0.120476
+mann; 0.306715; 0.003226; 95.078625; 0; 0.300392; 0.313037
+
+
+## C6. Samme modell med utdanning (hazardrater)
+Referanse for utdanning: grunnskole.
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann u_ingen u_vgs u_hoy, hazard
+
+; Verdi
+Antall obs; 1807712
+Antall hendelser; 395712
+Concordance; 0.819963
+Akkumulert overlevelsestid; 5845944501
+Log likelihood; -5331221.964889
+LR chi2(11); 640135.020164
+Prob > chi2; 0
+LLR Dist; chi squared
+LLR df; 11
+
+; Hazardratio; Std.feil; z; P>|z|; [95% Konf.; intervall]
+l_norden; 0.998581; ; -0.098252; 0.921732; 0.970697; 1.027266
+l_vest; 0.905621; ; -6.661192; 0; 0.879587; 0.932426
+l_ost; 0.89309; ; -6.202783; 0; 0.861745; 0.925574
+l_asia; 0.702096; ; -20.085729; 0; 0.678278; 0.72675
+l_afrika; 0.745138; ; -9.100752; 0; 0.699393; 0.793875
+l_latin; 0.751118; ; -6.115103; 0; 0.685285; 0.823276
+alder; 1.124119; ; 726.920489; 0; 1.123764; 1.124473
+mann; 1.410258; ; 105.886148; 0; 1.401312; 1.41926
+u_ingen; 0.958367; ; -2.791189; 0.005251; 0.930173; 0.987416
+u_vgs; 0.782518; ; -69.161841; 0; 0.777098; 0.787975
+u_hoy; 0.589953; ; -107.244245; 0; 0.58429; 0.59567
+
+
+## C7. Bare innvandrere: botid (hazardrater)
+Referanse: under 10 års botid og Norden. Øker hazardraten med botid, forsvinner fordelen etter hvert.
+Kort botid kan også bety at flere dør i utlandet uten registrering (se forbehold øverst).
+cox hendelse dager b10_19 b20_29 b30 l_vest l_ost l_asia l_afrika l_latin alder mann if innv == 1 & botgr != 9, hazard
+
+; Verdi
+Antall obs; 148692
+Antall hendelser; 17485
+Concordance; 0.807021
+Akkumulert overlevelsestid; 478523239
+Log likelihood; -192386.501598
+LR chi2(10); 27000.326726
+Prob > chi2; 0
+LLR Dist; chi squared
+LLR df; 10
+
+; Hazardratio; Std.feil; z; P>|z|; [95% Konf.; intervall]
+b10_19; 1.054146; ; 1.494494; 0.135047; 0.983711; 1.129624
+b20_29; 1.140157; ; 4.027325; 0.000056; 1.069651; 1.215312
+b30; 1.196291; ; 5.808726; 0; 1.126091; 1.270868
+l_vest; 0.883864; ; -5.989055; 0; 0.848867; 0.920304
+l_ost; 0.919606; ; -3.337624; 0.000845; 0.875442; 0.965997
+l_asia; 0.760785; ; -11.717118; 0; 0.726775; 0.796386
+l_afrika; 0.818547; ; -5.599895; 0; 0.763148; 0.877967
+l_latin; 0.751546; ; -5.786685; 0; 0.682247; 0.827884
+alder; 1.114126; ; 155.453392; 0; 1.112609; 1.115645
+mann; 1.519858; ; 27.008294; 0; 1.474381; 1.566738
+
+
+## C8. Robusthet: bare 50–79 år 1.1.2016 (hazardrater)
+I denne aldersgruppen er det få uregistrerte dødsfall i utlandet blant dem som står som bosatt.
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann if alder < 80, hazard
+
+; Verdi
+Antall obs; 1587688
+Antall hendelser; 221427
+Concordance; 0.741921
+Akkumulert overlevelsestid; 5401205213
+Log likelihood; -3055696.12092
+LR chi2(8); 175159.053283
+Prob > chi2; 0
+LLR Dist; chi squared
+LLR df; 8
+
+; Hazardratio; Std.feil; z; P>|z|; [95% Konf.; intervall]
+l_norden; 0.983606; ; -0.8779; 0.379998; 0.947969; 1.020583
+l_vest; 0.864563; ; -7.639137; 0; 0.832877; 0.897455
+l_ost; 0.949679; ; -2.53128; 0.011365; 0.912461; 0.988414
+l_asia; 0.84766; ; -8.755647; 0; 0.816872; 0.879609
+l_afrika; 0.929267; ; -2.138797; 0.032452; 0.868851; 0.993885
+l_latin; 0.785064; ; -4.643065; 0.000003; 0.708829; 0.869498
+alder; 1.118906; ; 385.63656; 0; 1.118267; 1.119545
+mann; 1.42635; ; 82.79987; 0; 1.41441; 1.43839
+
+
+citation

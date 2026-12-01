@@ -1,0 +1,256 @@
+// =====================================================================
+// Dødelighet etter landbakgrunn og botid, 2016–2025
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H3)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Har innvandrere lavere dødelighet enn andre («healthy immigrant»-effekten), og
+// forsvinner fordelen med botiden? H1 og H2 viste at sykefravær og uføretrygd øker med botid.
+//
+// Populasjon: bosatte 50 år og eldre 1.1.2016 (alder ved utgangen av 2015), fulgt til 1.1.2026.
+// Hendelse: død (BEFOLKNING_DOEDS_DATO). Sensurering: utvandring (første 1.1. med status 3) og
+// slutten av perioden. Bygger på skillens kodesnutt overlevelse.txt (testet).
+//
+// Forbehold («laks-bias»): Innvandrere som blir syke, flytter oftere tilbake og dør i utlandet. De
+// som flytter, sensureres her, men noen dør i utlandet uten at de er registrert som utvandret. De
+// står da som levende bosatte (jf. H6: 35 % av asiatiske innvandrere 87+ i 2016 stod som bosatt i
+// 2026). Begge deler gjør dødeligheten for innvandrere for lav. Modell C5 viser resultatet bare for
+// 50–79 år, der dette betyr minst.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_STATUSKODE, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_DOEDS_DATO, BEFOLKNING_KOMMNR_FORMELL,
+//   NUDB_BU
+//
+// Laget 2026-12-01, v1. Landgrupper som i de andre skriptene om eldre innvandrere.
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// ---------------------------------------------------------------------
+// 1. Populasjon: bosatte 50+ 1.1.2016
+// ---------------------------------------------------------------------
+create-dataset dod
+
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 10 år' 2 '10–19 år' 3 '20–29 år' 4 '30 år og mer' 9 'Ukjent'
+define-labels aldgrtxt 1 '50–59 år' 2 '60–69 år' 3 '70–79 år' 4 '80 år og over'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_STATUSKODE
+import fdb/BEFOLKNING_STATUSKODE 2016-01-01 as regstat
+keep if regstat == '1'
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2015 - int(faarmnd/100)
+keep if alder >= 50
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/NUDB_BU
+import fdb/NUDB_BU 2015-10-01 as nus
+
+// ---------------------------------------------------------------------
+// 2. Dødsdato (ÅÅÅÅMMDD) til dager siden 1970
+// ---------------------------------------------------------------------
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_DOEDS_DATO
+import fdb/BEFOLKNING_DOEDS_DATO as doddato
+generate dag_aar = int(doddato/10000)
+generate dag_mnd = int(doddato/100) - dag_aar*100
+generate dag_dag = doddato - int(doddato/100)*100
+generate doddag = date(dag_aar, dag_mnd, dag_dag)
+
+// ---------------------------------------------------------------------
+// 3. Første 1.1. som utvandret (utv_aar 0 = aldri i perioden)
+// ---------------------------------------------------------------------
+for aar in 2017 : 2026
+  let dato = $aar ++ "-01-01"
+  let svar = s ++ $aar
+  import fdb/BEFOLKNING_STATUSKODE $dato as $svar
+end
+generate utv_aar = 0
+generate utv_dag = date(2026, 1, 1)
+replace utv_dag = date(2017, 1, 1) if s2017 == '3' & utv_aar == 0
+replace utv_aar = 2017 if s2017 == '3' & utv_aar == 0
+replace utv_dag = date(2018, 1, 1) if s2018 == '3' & utv_aar == 0
+replace utv_aar = 2018 if s2018 == '3' & utv_aar == 0
+replace utv_dag = date(2019, 1, 1) if s2019 == '3' & utv_aar == 0
+replace utv_aar = 2019 if s2019 == '3' & utv_aar == 0
+replace utv_dag = date(2020, 1, 1) if s2020 == '3' & utv_aar == 0
+replace utv_aar = 2020 if s2020 == '3' & utv_aar == 0
+replace utv_dag = date(2021, 1, 1) if s2021 == '3' & utv_aar == 0
+replace utv_aar = 2021 if s2021 == '3' & utv_aar == 0
+replace utv_dag = date(2022, 1, 1) if s2022 == '3' & utv_aar == 0
+replace utv_aar = 2022 if s2022 == '3' & utv_aar == 0
+replace utv_dag = date(2023, 1, 1) if s2023 == '3' & utv_aar == 0
+replace utv_aar = 2023 if s2023 == '3' & utv_aar == 0
+replace utv_dag = date(2024, 1, 1) if s2024 == '3' & utv_aar == 0
+replace utv_aar = 2024 if s2024 == '3' & utv_aar == 0
+replace utv_dag = date(2025, 1, 1) if s2025 == '3' & utv_aar == 0
+replace utv_aar = 2025 if s2025 == '3' & utv_aar == 0
+replace utv_dag = date(2026, 1, 1) if s2026 == '3' & utv_aar == 0
+replace utv_aar = 2026 if s2026 == '3' & utv_aar == 0
+
+// ---------------------------------------------------------------------
+// 4. Hendelse og tid
+// ---------------------------------------------------------------------
+generate dod_i_perioden = 0
+replace dod_i_perioden = 1 if !sysmiss(doddato) & doddato >= 20160101 & doddato < 20260101
+generate sensur = 0
+replace sensur = 1 if utv_aar > 0 & dod_i_perioden == 0
+replace sensur = 1 if utv_aar > 0 & dod_i_perioden == 1 & doddag >= utv_dag
+assign-labels sensur jatxt
+generate hendelse = dod_i_perioden
+replace hendelse = 0 if sensur == 1
+assign-labels hendelse jatxt
+generate dager = date(2026, 1, 1) - date(2016, 1, 1)
+replace dager = doddag - date(2016, 1, 1) if hendelse == 1
+replace dager = utv_dag - date(2016, 1, 1) if sensur == 1
+generate aar = dager / 365.25
+
+// ---------------------------------------------------------------------
+// 5. Forklaringsvariabler
+// cox er ikke testet med i.-variabler, så kategoriene lages som 0/1-dummyer.
+// ---------------------------------------------------------------------
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+generate l_norden = 0
+replace l_norden = 1 if lgr == 1
+generate l_vest = 0
+replace l_vest = 1 if lgr == 2
+generate l_ost = 0
+replace l_ost = 1 if lgr == 3
+generate l_asia = 0
+replace l_asia = 1 if lgr == 4
+generate l_afrika = 0
+replace l_afrika = 1 if lgr == 5
+generate l_latin = 0
+replace l_latin = 1 if lgr == 6
+
+// Botid 1.1.2016
+generate botid = 2016 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 10
+replace botgr = 2 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 3 if invkat == 'B' & botid >= 20 & botid < 30
+replace botgr = 4 if invkat == 'B' & botid >= 30
+assign-labels botgr botgrtxt
+// Dummyer for innvandrere, referanse: under 10 års botid
+generate b10_19 = 0
+replace b10_19 = 1 if botgr == 2
+generate b20_29 = 0
+replace b20_29 = 1 if botgr == 3
+generate b30 = 0
+replace b30 = 1 if botgr == 4
+
+generate aldgr = 4
+replace aldgr = 1 if alder < 60
+replace aldgr = 2 if alder >= 60 & alder < 70
+replace aldgr = 3 if alder >= 70 & alder < 80
+assign-labels aldgr aldgrtxt
+
+generate mann = 0
+replace mann = 1 if kjonn == '1'
+
+// Utdanning 1.10.2015. Referanse: grunnskole.
+generate nus1 = substr(nus, 1, 1)
+generate u_ingen = 1
+replace u_ingen = 0 if inlist(nus1, '1', '2', '3', '4', '5', '6', '7', '8')
+generate u_vgs = 0
+replace u_vgs = 1 if inlist(nus1, '3', '4', '5')
+generate u_hoy = 0
+replace u_hoy = 1 if inlist(nus1, '6', '7', '8')
+
+// Akershus 1.1.2016 (gammel fylkesinndeling, fylke 02)
+generate akershus = 0
+replace akershus = 1 if substr(kommune, 1, 2) == '02'
+
+// ---------------------------------------------------------------------
+// 6. Tabeller
+// ---------------------------------------------------------------------
+textblock
+# Dødelighet etter landbakgrunn og botid, 2016–2025 (H3, versjon 1)
+
+Bosatte 50 år og eldre 1.1.2016, fulgt til 1.1.2026. Personer som utvandret, er sensurert 1.1. året de
+først står som utvandret. Tallene er støylagt av microdata.no.
+
+## C0. Kontroll: død og utvandring i perioden etter landgruppe (radprosent)
+Ikke-innvandrere utvandrer nesten aldri. Høy andel utvandret i en gruppe betyr at mange dødsfall kan
+skje utenfor Norge.
+endblock
+tabulate lgr hendelse, rowpct
+tabulate lgr sensur, rowpct
+
+textblock
+## C1. Andel døde i løpet av ti år etter landgruppe og alder 1.1.2016 (radprosent)
+Les kolonnen «Ja». Sensurerte (utvandrede) står som «Nei», så andelene er litt for lave for grupper
+med mye utvandring.
+endblock
+tabulate lgr hendelse aldgr, rowpct
+
+textblock
+## C2. Innvandrere: andel døde etter botid og alder (radprosent)
+endblock
+tabulate botgr hendelse aldgr if innv == 1 & botgr != 9, rowpct
+
+textblock
+## C3. Andel døde etter landgruppe og kjønn, 70–79 år 1.1.2016 (radprosent)
+endblock
+tabulate lgr hendelse mann if aldgr == 3, rowpct
+
+textblock
+## C4. Akershus (bosted 2016, gammel inndeling): andel døde etter landgruppe og alder (radprosent)
+endblock
+tabulate lgr hendelse aldgr if akershus == 1, rowpct
+
+textblock
+## Overlevelseskurver etter landgruppe, 70–79 år 1.1.2016
+Figuren kommer ikke med når hele utskriften kopieres. Kopier den for seg, eller åpne den i Vega-editoren.
+endblock
+kaplan-meier hendelse aar if aldgr == 3, by(lgr)
+
+// ---------------------------------------------------------------------
+// 7. Cox-regresjoner (tid i dager)
+// Koeffisienter under 0 og hazardrater under 1 betyr lavere dødelighet enn referansen.
+// ---------------------------------------------------------------------
+textblock
+## C5. Cox-regresjon: dødelighet etter landgruppe, med alder og kjønn (hazardrater)
+Referanse: ikke-innvandrere. Kjøres også uten hazard-opsjonen for å vise standardfeil.
+endblock
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann, hazard
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann
+
+textblock
+## C6. Samme modell med utdanning (hazardrater)
+Referanse for utdanning: grunnskole.
+endblock
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann u_ingen u_vgs u_hoy, hazard
+
+textblock
+## C7. Bare innvandrere: botid (hazardrater)
+Referanse: under 10 års botid og Norden. Øker hazardraten med botid, forsvinner fordelen etter hvert.
+Kort botid kan også bety at flere dør i utlandet uten registrering (se forbehold øverst).
+endblock
+cox hendelse dager b10_19 b20_29 b30 l_vest l_ost l_asia l_afrika l_latin alder mann if innv == 1 & botgr != 9, hazard
+
+textblock
+## C8. Robusthet: bare 50–79 år 1.1.2016 (hazardrater)
+I denne aldersgruppen er det få uregistrerte dødsfall i utlandet blant dem som står som bosatt.
+endblock
+cox hendelse dager l_norden l_vest l_ost l_asia l_afrika l_latin alder mann if alder < 80, hazard
+
+citation
