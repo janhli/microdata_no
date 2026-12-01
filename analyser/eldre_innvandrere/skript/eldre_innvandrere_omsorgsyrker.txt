@@ -1,6 +1,6 @@
 // =====================================================================
 // Hvem gir omsorgen? Innvandrere i helse- og omsorgsyrker – hele landet og Akershus
-// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H8)
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H8)
 // Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
 //
 // Problemstilling: Hvor stor del av sykepleierne, helsefagarbeiderne og pleiemedarbeiderne er

@@ -1,6 +1,6 @@
 // =====================================================================
 // Eldre innvandrere og institusjonsomsorg (sykehjem) – hele landet
-// (analyseideer.md, «Helse og eldre innvandrere», analyse H4)
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H4)
 //
 // Problemstilling: Bor eldre innvandrere sjeldnere på institusjon (sykehjem) enn andre eldre med
 // samme alder og behov? Bor de i stedet oftere sammen med voksne barn? Hvordan varierer dette

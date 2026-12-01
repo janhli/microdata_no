@@ -1,6 +1,6 @@
 // =====================================================================
 // Eldre innvandrere i dag og om 10–20 år – hele landet og Akershus
-// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H6)
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H6)
 // Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
 //
 // Problemstilling: Hvor mange eldre innvandrere er det, hvor bor de, og hvor mange blir det de neste

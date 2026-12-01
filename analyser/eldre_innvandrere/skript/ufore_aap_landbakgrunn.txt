@@ -1,6 +1,6 @@
 // =====================================================================
 // Uføretrygd og arbeidsavklaringspenger etter landbakgrunn, botid og innvandringsgrunn
-// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H1)
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H1)
 // Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
 //
 // Problemstilling: Har innvandrere oftere uføretrygd eller AAP enn andre? Er forskjellene der fra
