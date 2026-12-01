@@ -81,16 +81,18 @@ Når du bruker eksemplene, legg merke til dette:
 - `skript/sekundaerflytting_forsok.txt`: første forsøk på sekundærflytting blant flyktninger i Akershus (inkl. Gran).
   `skript/sekundaerflytting_2022.txt` (kom 2022+, flyttetype fra IMDis første bosettingskommune) og
   `skript/sekundaerflytting_2015_2021.txt` (registrert flytting) er oppfølgingen.
-- `skript/eldre_innvandrere_sykehjem.txt`: institusjonsomsorg blant eldre etter landbakgrunn og botid
+- `analyser/eldre_innvandrere/skript/eldre_innvandrere_sykehjem.txt`: institusjonsomsorg blant eldre etter landbakgrunn og botid
   (hele landet, 1.1.2024). Analyse H4 i `analyseideer.md`, for et arrangement om helse og eldre innvandrere.
-- `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt`: levekår for eldre innvandrere 67+ (boform,
+- `analyser/eldre_innvandrere/skript/eldre_innvandrere_levekar.txt`: levekår for eldre innvandrere 67+ (boform,
   lavinntekt, supplerende stønad, trangbodd, eie/leie). Analyse H7.
-- `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt`: antall eldre innvandrere i dag og om 10–20 år,
+- `analyser/eldre_innvandrere/skript/eldre_innvandrere_framover.txt`: antall eldre innvandrere i dag og om 10–20 år,
   hele landet etter fylke og Akershus (uten Gran) etter kommune. Analyse H6.
-- `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt`: innvandrere i helse- og omsorgsyrker
+- `analyser/eldre_innvandrere/skript/eldre_innvandrere_omsorgsyrker.txt`: innvandrere i helse- og omsorgsyrker
   2015–2025, hele landet og Akershus (arbeidssted). Analyse H8.
-- `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt`: legemeldt sykefravær 2025 etter landbakgrunn
+- `analyser/eldre_innvandrere/skript/sykefravar_landbakgrunn.txt`: legemeldt sykefravær 2025 etter landbakgrunn
   og yrke, fra jobbdata summert per person. Analyse H2.
+- `analyser/eldre_innvandrere/skript/ufore_aap_landbakgrunn.txt`: uføretrygd og AAP 2024 etter landbakgrunn,
+  botid og innvandringsgrunn, og en kohort sysselsatte 2015 fulgt til 2024 etter yrke. Analyse H1.
 - `analyseideer.md`: forslag til videre analyser basert på fødselsdatasettet, med status. Oppdater
   statusen når en analyse starter eller er ferdig.
 
@@ -100,6 +102,9 @@ Når du bruker eksemplene, legg merke til dette:
 2. Last `microdata-no`-skillen. Finn kandidatvariabler i skillens `metadata/variabler.csv`, sjekk koder i
    `metadata/kodelister.csv` og syntaks i `metadata/manual/`, og les `referanser/fallgruver.md`.
 3. Skriv skript i `skript/` (filendelse `.txt`), kommentert, med kilde-URL for variablene som brukes.
+   Analyser med eget tema samles i `analyser/<tema>/`, med undermappene `skript/`, `resultat/`
+   (avrundede resultater, `res_<skriptnavn>.txt`) og `verktoy/` (hjelpeskript, f.eks. Python).
+   Eldre analyser ligger fortsatt i `skript/` og `resultat/` på toppnivå.
    Sett en `textblock` ... `endblock` (Markdown) med tittel og en kort lesehjelp foran hver
    `tabulate`, `summarize` og `regress`. Da blir resultatet lesbart. Ikke legg tabeller med
    tittel inne i `for`-løkker. Skriv dem ut for hvert år, så årstallet kan stå i tittelen.

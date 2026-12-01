@@ -112,7 +112,7 @@ derfor erstattet med ikke-innvandrernes i hovedanslaget (det endrer totalen med 
 Alle: 9 697 av 69 404 (14 %). Uten dem som kom 2022+: 3 321 av 63 019 (5 %).
 Øst-Europa 6 172 (35 %, men 840 uten 2022+), Asia 1 588 (9 %), Vest-Europa 915, Norden 531, Afrika 302.
 
-## Anslag (regnet ut etter kjøringen, skript: verktoy/h6_anslag.py)
+## Anslag (regnet ut etter kjøringen, skript: analyser/eldre_innvandrere/verktoy/h6_anslag.py)
 Antall 2026 i femårsgrupper (A2, A10) ganget med andelen bosatt ti år senere (C2), én gang for
 2036 og to ganger for 2046. Uten ny innvandring. For 77+ er ikke-innvandrernes andeler brukt.
 Akershus bruker landsandelene.

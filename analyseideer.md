@@ -100,7 +100,7 @@ med utdanning, inntekt, bolig og kommune?
 
 ### Julebarn – resultat første kjøring (2026-11-03)
 
-Resultat: `skript/resultat/res_julebarn.txt`. Barn født i Norge 1990–2025, 2,1 mill. fødsler.
+Resultat: `resultat/res_julebarn.txt`. Barn født i Norge 1990–2025, 2,1 mill. fødsler.
 
 - **Microdata:** Septembers andel av fødslene i aug–okt øker med 0,09 prosentpoeng per ekstra fridag
   (p = 0,06, klyngerobuste standardfeil på år). Fra 1 til 5 fridager er det +0,37 prosentpoeng
@@ -129,7 +129,7 @@ Resultat: `skript/resultat/res_julebarn.txt`. Barn født i Norge 1990–2025, 2,
 
 ### Ukrainske flyktninger – resultat første kjøring (2026-11-03)
 
-Resultat: `skript/resultat/res_ukrainske_fodsler.txt`.
+Resultat: `resultat/res_ukrainske_fodsler.txt`.
 
 - **Kontroll av metoden:** SFT for alle kvinner blir 1,39 (2023), 1,42 (2024) og 1,46 (2025), nær SSBs
   offisielle tall. Metoden fungerer.
@@ -182,14 +182,14 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 
 | # | Analyse | Spørsmål i temaet | Prioritet | Status |
 |---|---|---|---|---|
-| H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | Ikke startet |
-| H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt` |
+| H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | **v1 klar:** `analyser/eldre_innvandrere/skript/ufore_aap_landbakgrunn.txt` |
+| H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/sykefravar_landbakgrunn.txt` |
 | H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | Ikke startet |
-| H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
+| H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
 | H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
-| H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt` |
-| H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt` |
-| H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | **Kjørt v1.1:** `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt` |
+| H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_framover.txt` |
+| H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_levekar.txt` |
+| H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | **Kjørt v1.1:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_omsorgsyrker.txt` |
 
 Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i temaet.
 
@@ -199,6 +199,11 @@ Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i 
   i november 2024, etter landgruppe × botid × innvandringsgrunn. Bruk `logit` med kontroll for alder.
 - **Problemstilling:** Er forskjellene der fra starten, eller vokser de med botiden (slitasje i
   tunge yrker)? Alder ved første uføretrygd kan finnes med forløpet `UFOERP2011FDT_MOTTAK`.
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/skript/ufore_aap_landbakgrunn.txt`. Del A: bosatte 30–66 år,
+  uføretrygd og AAP november 2024 etter landgruppe, alder, kjønn, botid, innvandringsgrunn, utdanning og
+  fylke (Akershus egen tabell). Logit med og uten utdanning, og for innvandrere med botid og
+  innvandringsgrunn. Del B: sysselsatte 30–56 år i 2015, uføretrygd/AAP i 2024 etter yrke i 2015
+  (H8-gruppene pluss renhold og bygg), logit med og uten kontroll for yrke.
 
 ## H2. Sykefravær etter landbakgrunn og yrke
 
@@ -206,14 +211,14 @@ Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i 
   `SYKEFRAVAR_AVTALTE_DAGSVERK1` (går til 2026-03).
 - **Problemstilling:** Skyldes forskjellene landbakgrunn eller yrkessammensetning
   (`ARBLONN_ARB_YRKE_STYRK08`)?
-- **v1 (2026-12-01):** `analyser/eldre_innvandrere/sykefravar_landbakgrunn.txt`. Lønnstakere 16–69 år
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/skript/sykefravar_landbakgrunn.txt`. Lønnstakere 16–69 år
   november 2025. Legemeldt sykefraværsprosent per person for hele 2025 (fire kvartaler, alle jobber,
   summert per person fra jobbdata). Tabeller etter landgruppe, botid, yrkesgruppe (som H8), alder og
   arbeidsfylke. Regresjoner med og uten kontroll for yrke på tosiffernivå.
 
 ### H2 – resultat (2026-12-01)
 
-Resultat: `analyser/eldre_innvandrere/res_sykefravar_landbakgrunn.txt`. 2,64 mill. lønnstakere. Legemeldt
+Resultat: `analyser/eldre_innvandrere/resultat/res_sykefravar_landbakgrunn.txt`. 2,64 mill. lønnstakere. Legemeldt
 sykefravær 2025, snitt per person 4,95 % (menn 3,6 %, kvinner 6,4 %).
 
 - **Litt høyere fravær uten kontroll for yrke:** Innvandrere fra Øst-Europa og Asia har 5,8 %, Afrika
@@ -256,7 +261,7 @@ sykefravær 2025, snitt per person 4,95 % (menn 3,6 %, kvinner 6,4 %).
 
 ### H4 – resultat første kjøring (2026-11-30)
 
-Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem.txt`. 915 000 bosatte 67+, hvorav
+Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_sykehjem.txt`. 915 000 bosatte 67+, hvorav
 59 000 innvandrere.
 
 - **Målet fanger for få:** Bare 3,5 % av 80+ er «ikke i privathusholdning», noe som er altfor lavt for
@@ -277,7 +282,7 @@ Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem.txt`. 915 000 bosatte 
 
 ### H4 – resultat andre kjøring (2026-11-30, v2)
 
-Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
+Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
 
 - **Målet fanger fortsatt bare om lag halvparten.** Med den brede definisjonen er 4,9 % av alle 80+ på
   institusjon, og 12,8 % av alle 90+. SSB har langt flere på sykehjem. Mange beboere står trolig med
@@ -313,14 +318,14 @@ Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
 - Antall innvandrere 55–66, 67–79 og 80+ etter landgruppe og fylke/kommune. Avklar om Gran skal være
   med hvis analysen gjelder Akershus.
 - **Avklart 2026-12-01:** Akershus uten Gran.
-- **v1 (2026-12-01):** `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt`. Bosatte 45+ 1.1.2026
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/skript/eldre_innvandrere_framover.txt`. Bosatte 45+ 1.1.2026
   etter landgruppe, alder, fylke og kommune i Akershus. Utviklingen for 67+ 2011–2026. Tiårskohort
   2016–2026 (bosatt, død, utvandret) som grunnlag for et grovt anslag for 2036/2046 uten ny
   innvandring. Tilstrømming: 67+ i 2026 som ikke bodde i Norge i 2016.
 
 ### H6 – resultat første kjøring (2026-12-01)
 
-Resultat og anslag: `analyser/eldre_innvandrere/res_eldre_innvandrere_framover.txt`.
+Resultat og anslag: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_framover.txt`.
 
 - **I dag:** 69 400 innvandrere 67+ (7,2 % av alle 67+), hvorav 15 000 er 80+. 6 400 kom i 2022 eller
   senere, 5 300 av dem fra Øst-Europa (trolig Ukraina).
@@ -347,14 +352,14 @@ Resultat og anslag: `analyser/eldre_innvandrere/res_eldre_innvandrere_framover.t
 
 - 67+: aleneboende, bor med voksne barn eller i flerfamiliehusholdning, supplerende stønad
   (`ARBSTATUS_AKT_SUPPL`), lavinntekt EU-60 og trangboddhet (`BOFORHOLD_TRANGBODD`).
-- **v1 (2026-11-30):** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt`. Privathusholdninger
+- **v1 (2026-11-30):** `analyser/eldre_innvandrere/skript/eldre_innvandrere_levekar.txt`. Privathusholdninger
   1.1.2024, uten dem som kom 2022+. Lavinntekt 2023, supplerende stønad og alderspensjon (nov. 2023),
   trangbodd og eie/leie (1.1.2024). Logit for lavinntekt med og uten boform (skjuler det å bo med
   voksne barn lav egen inntekt?), aleneboende, og supplerende stønad etter botid.
 
 ### H7 – resultat første kjøring (2026-11-30)
 
-Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_levekar.txt` (avrundet). 899 000 bosatte 67+
+Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_levekar.txt` (avrundet). 899 000 bosatte 67+
 i privathusholdning, hvorav 55 000 innvandrere (uten dem som kom 2022+).
 
 - **Lavinntekt er hovedfunnet:** 41 % av eldre innvandrere fra Øst-Europa og Afrika og 35 % fra Asia har
@@ -382,7 +387,7 @@ i privathusholdning, hvorav 55 000 innvandrere (uten dem som kom 2022+).
 
 ### H7 – resultat andre kjøring med formue (2026-12-01, v2)
 
-Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_levekar_v2.txt`. Formue i husholdningen
+Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_levekar_v2.txt`. Formue i husholdningen
 (beregnet bruttoformue med bolig til markedsverdi, minus gjeld, summert over alle i husholdningen) og
 bankinnskudd, ved utgangen av 2023. Tabell 0–19 er som i v1.
 
@@ -411,7 +416,7 @@ bankinnskudd, ved utgangen av 2023. Tabell 0–19 er som i v1.
 - Andel innvandrere blant sykepleiere, helsefagarbeidere og pleiemedarbeidere (STYRK08 2221, 5321,
   5322 o.l.), etter landbakgrunn, med utvikling 2015–2026. Se også helsearbeider-skriptene i
   JOSliper-repoet.
-- **v1 (2026-12-01):** `analyser/eldre_innvandrere/eldre_innvandrere_omsorgsyrker.txt`. Sysselsatte
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/skript/eldre_innvandrere_omsorgsyrker.txt`. Sysselsatte
   november 2025 (yrke i hovedarbeidsforholdet): andel innvandrere i seks helse- og omsorgsyrkesgrupper,
   landbakgrunn, største land, botid, alder og arbeidssted (fylke, kommune i Akershus). Utvikling 2015–2025
   for hele landet. Eldreomsorg og sykehus bare for 2019, siste år med næring.
@@ -419,7 +424,7 @@ bankinnskudd, ved utgangen av 2023. Tabell 0–19 er som i v1.
 
 ### H8 – resultat (2026-12-01, v1.1)
 
-Resultat: `analyser/eldre_innvandrere/res_eldre_innvandrere_omsorgsyrker.txt`.
+Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_omsorgsyrker.txt`.
 
 - **Pleieyrkene har flest innvandrere:** 26,5 % av helsefagarbeiderne og 25,2 % av andre pleie- og
   omsorgsarbeidere er innvandrere (46 000 personer), mot 19,6 % i andre yrker. Sykepleiere 14,5 %, leger

@@ -26,10 +26,10 @@
 //   BEFOLKNING_REGSTAT_HUSHTYP, BOFORHOLD_BYGNINGSTYPE
 //
 // Laget 2026-11-30. v2 samme dag: bred institusjonsdefinisjon, uten innvandrere som kom 2022+,
-// andeler som radprosent. Resultat v1: skript/resultat/res_eldre_innvandrere_sykehjem.txt
+// andeler som radprosent. Resultat v1: analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_sykehjem.txt
 // v3 samme dag: treveistabeller snudd (i v2 viste de aldersfordeling innen Ja/Nei, ikke andel Ja),
 // og sivilstand 'ukjent' tatt ut av regresjonene (nesten tom kategori ga OR 0 og 35 iterasjoner).
-// Resultat v2: skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt
+// Resultat v2: analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_sykehjem_v2.txt
 // =====================================================================
 
 require no.ssb.fdb:60 as fdb

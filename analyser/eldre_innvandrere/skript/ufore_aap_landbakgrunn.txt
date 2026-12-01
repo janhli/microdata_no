@@ -1,0 +1,329 @@
+// =====================================================================
+// Uføretrygd og arbeidsavklaringspenger etter landbakgrunn, botid og innvandringsgrunn
+// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H1)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Har innvandrere oftere uføretrygd eller AAP enn andre? Er forskjellene der fra
+// starten, eller vokser de med botiden (slitasje i tunge yrker)? H2 viste at sykefraværet øker
+// med botid, og at yrket forklarer det meste av forskjellen i fravær.
+//
+// Del A: Bosatte 30–66 år (alder ved utgangen av 2024), mottak av varig uføretrygd og AAP i
+//        november 2024, etter landgruppe, botid, innvandringsgrunn, utdanning og bosted.
+// Del B: Kohort: sysselsatte 30–56 år i november 2015 (yrke i hovedarbeidsforholdet), bosatt
+//        1.1.2025. Andel med uføretrygd eller AAP i november 2024 etter yrke i 2015. Tester om
+//        innvandrere i tunge yrker (pleie, renhold, bygg o.a.) oftere blir uføre, og om yrket
+//        forklarer forskjellen.
+//
+// Uføretrygd krever som hovedregel minst fem års medlemskap i folketrygden før uføretidspunktet
+// (tre år før 2021), så innvandrere med kort botid har nesten ikke uføretrygd. Det er en regel, ikke
+// et tegn på god helse. Flyktninger er unntatt fra kravet, så de kan få uføretrygd med kort botid.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_INNGRUNN1, NUDB_BU,
+//   ARBSTATUS_AKT_VARIGUF, ARBSTATUS_AKT_ARBAP, REGSYS_ARB_ARBMARK_STATUS, REGSYS_ARB_YRKE_STYRK08
+//
+// Laget 2026-12-01, v1. Landgrupper og yrkesgrupper som i de andre skriptene (H2, H8).
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// =====================================================================
+// Del A: bosatte 30–66 år, november 2024
+// =====================================================================
+create-dataset pers
+
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 5 år' 2 '5–9 år' 3 '10–19 år' 4 '20–29 år' 5 '30 år og mer' 9 'Ukjent'
+define-labels aldgrtxt 1 '30–39 år' 2 '40–49 år' 3 '50–59 år' 4 '60–66 år'
+define-labels utdtxt 1 'Ingen / uoppgitt' 2 'Grunnskole' 3 'Videregående / fagskole' 4 'Høyere utdanning'
+define-labels grunntxt 0 'Ikke innvandrer' 1 'Flukt' 2 'Familie' 3 'Arbeid' 4 'Utdanning' 5 'Annet' 9 'Ukjent (før 1990, Norden o.a.)'
+define-labels statustxt 0 'Verken uføretrygd eller AAP' 1 'AAP' 2 'Uføretrygd'
+define-labels yrkesgrtxt 1 'Leger' 2 'Sykepleiere og jordmødre' 3 'Vernepleiere' 4 'Helsefagarbeidere' 5 'Andre pleie- og omsorgsarbeidere' 6 'Andre helseyrker' 7 'Renholdere (STYRK 91)' 8 'Bygg og anlegg (STYRK 71)' 9 'Alle andre yrker'
+define-labels innvtxt 0 'Ikke innvandrer' 1 'Innvandrer'
+define-labels fylketxt '03' 'Oslo' '11' 'Rogaland' '15' 'Møre og Romsdal' '18' 'Nordland' '31' 'Østfold' '32' 'Akershus' '33' 'Buskerud' '34' 'Innlandet' '39' 'Vestfold' '40' 'Telemark' '42' 'Agder' '46' 'Vestland' '50' 'Trøndelag' '55' 'Troms' '56' 'Finnmark' '21' 'Svalbard' '99' 'Uoppgitt'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2025-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+// Alder ved utgangen av 2024
+generate alder = 2025 - 1 - int(faarmnd/100)
+keep if alder >= 30 & alder <= 66
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INNGRUNN1
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/NUDB_BU
+import fdb/NUDB_BU 2024-07-01 as nus
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBSTATUS_AKT_VARIGUF
+import fdb/ARBSTATUS_AKT_VARIGUF 2024-11-30 as uf_k
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBSTATUS_AKT_ARBAP
+import fdb/ARBSTATUS_AKT_ARBAP 2024-11-30 as aap_k
+
+// Utfall (0/1). Manglende = mottar ikke.
+generate ufore = 0
+replace ufore = 1 if uf_k == '1'
+assign-labels ufore jatxt
+generate aap = 0
+replace aap = 1 if aap_k == '1'
+assign-labels aap jatxt
+generate helse = 0
+replace helse = 1 if ufore == 1 | aap == 1
+assign-labels helse jatxt
+// Status i tre grupper (uføretrygd går foran AAP hvis begge er registrert)
+generate status = 0
+replace status = 1 if aap == 1
+replace status = 2 if ufore == 1
+assign-labels status statustxt
+
+// Landgruppe
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+assign-labels innv innvtxt
+
+// Botid per november 2024
+generate botid = 2024 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 5
+replace botgr = 2 if invkat == 'B' & botid >= 5 & botid < 10
+replace botgr = 3 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 4 if invkat == 'B' & botid >= 20 & botid < 30
+replace botgr = 5 if invkat == 'B' & botid >= 30
+assign-labels botgr botgrtxt
+
+// Innvandringsgrunn (registrert fra 1990)
+generate grunn = 0
+replace grunn = 9 if invkat == 'B'
+replace grunn = 1 if invkat == 'B' & inngrunn == 'FLU'
+replace grunn = 2 if invkat == 'B' & inngrunn == 'FAM'
+replace grunn = 3 if invkat == 'B' & inngrunn == 'ARB'
+replace grunn = 4 if invkat == 'B' & inngrunn == 'UTD'
+replace grunn = 5 if invkat == 'B' & inngrunn == 'ANN'
+assign-labels grunn grunntxt
+
+// Utdanning (første siffer i NUS). Mange innvandrere har ingen registrert utdanning i Norge.
+generate nus1 = substr(nus, 1, 1)
+generate utd = 1
+replace utd = 2 if nus1 == '1' | nus1 == '2'
+replace utd = 3 if inlist(nus1, '3', '4', '5')
+replace utd = 4 if inlist(nus1, '6', '7', '8')
+assign-labels utd utdtxt
+
+generate aldgr = 4
+replace aldgr = 1 if alder < 40
+replace aldgr = 2 if alder >= 40 & alder < 50
+replace aldgr = 3 if alder >= 50 & alder < 60
+assign-labels aldgr aldgrtxt
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+assign-labels kvinne jatxt
+
+generate fylke = substr(kommune, 1, 2)
+assign-labels fylke fylketxt
+
+textblock
+# Uføretrygd og AAP etter landbakgrunn (H1, versjon 1)
+
+Bosatte 30–66 år 1.1.2025 (alder ved utgangen av 2024). Mottak av varig uføretrygd og
+arbeidsavklaringspenger (AAP) i november 2024. Andelene vises som radprosent. Tallene er støylagt,
+og celler med 1–4 vises som 0.
+
+## A1. Kontroll: status etter aldersgruppe, alle (radprosent)
+Sammenlign andelen med uføretrygd med NAVs statistikk over uføretrygdede etter alder for 2024.
+endblock
+tabulate aldgr status, rowpct
+
+textblock
+## A2. Status etter landgruppe (radprosent)
+endblock
+tabulate lgr status, rowpct
+
+textblock
+## A3. Uføretrygd etter landgruppe og aldersgruppe (radprosent)
+Les kolonnen «Ja» for hver kombinasjon. Innvandrere er yngre enn andre, så sammenlign innenfor
+samme alder.
+endblock
+tabulate lgr ufore aldgr, rowpct
+
+textblock
+## A4. Uføretrygd eller AAP etter landgruppe og kjønn (radprosent)
+endblock
+tabulate lgr helse kvinne, rowpct
+
+textblock
+## A5. Innvandrere: status etter botid (radprosent)
+Uføretrygd krever som hovedregel fem års medlemskap i folketrygden, så under 5 år er lavt av
+regelgrunner. Flyktninger er unntatt fra kravet.
+endblock
+tabulate botgr status if innv == 1 & botgr != 9, rowpct
+
+textblock
+## A6. Innvandrere 50–66 år: uføretrygd etter landgruppe og botid (radprosent)
+Les kolonnen «Ja». Øker andelen med botid innenfor samme landgruppe og alder, tyder det på slitasje
+eller helseforverring etter ankomst.
+endblock
+tabulate lgr ufore botgr if innv == 1 & botgr != 9 & alder >= 50, rowpct
+
+textblock
+## A7. Innvandrere: status etter innvandringsgrunn (radprosent)
+Innvandringsgrunn registreres fra 1990. «Ukjent» er de som kom før, og nordiske borgere.
+endblock
+tabulate grunn status if innv == 1, rowpct
+
+textblock
+## A8. Uføretrygd eller AAP etter utdanning og innvandrerstatus (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate utd helse innv, rowpct
+
+textblock
+## A9. Uføretrygd eller AAP etter bostedsfylke og innvandrerstatus (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate fylke helse innv, rowpct
+
+textblock
+## A10. Akershus (bosted): status etter landgruppe (radprosent)
+endblock
+tabulate lgr status if fylke == '32', rowpct
+
+// ---------------------------------------------------------------------
+// Regresjoner, del A
+// ---------------------------------------------------------------------
+textblock
+## A11. Logistisk regresjon: uføretrygd etter landgruppe, med alder og kjønn (oddsratio)
+Referanse: ikke-innvandrere.
+endblock
+logit ufore i.lgr i.aldgr kvinne, or
+
+textblock
+## A12. Samme modell med utdanning (oddsratio)
+Endrer oddsratioene seg mye fra A11, forklarer utdanningsnivået en del av forskjellen. Merk at
+«ingen / uoppgitt» ofte betyr utdanning fra utlandet som ikke er registrert.
+endblock
+logit ufore i.lgr i.aldgr kvinne i.utd, or
+
+textblock
+## A13. Uføretrygd eller AAP, med alder, kjønn og utdanning (oddsratio)
+endblock
+logit helse i.lgr i.aldgr kvinne i.utd, or
+
+textblock
+## A14. Bare innvandrere med minst 5 års botid: uføretrygd etter botid og innvandringsgrunn (oddsratio)
+Referanse: botid 5–9 år og flukt. Landgruppe, alder, kjønn og utdanning holdes like.
+endblock
+logit ufore i.botgr i.grunn i.lgr i.aldgr kvinne i.utd if innv == 1 & botgr >= 2 & botgr <= 5, or
+
+// =====================================================================
+// Del B: kohort av sysselsatte i 2015, fulgt til 2024
+// =====================================================================
+create-dataset kohort
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_ARBMARK_STATUS
+import fdb/REGSYS_ARB_ARBMARK_STATUS 2015-11-16 as ams
+keep if inlist(ams, '1', '2')
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder15 = 2015 - int(faarmnd/100)
+keep if alder15 >= 30 & alder15 <= 56
+// Bosatt 1.1.2025, ellers kan uføretrygd i 2024 ikke måles
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2025-01-01 as kommune
+keep if !sysmiss(kommune)
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/REGSYS_ARB_YRKE_STYRK08
+import fdb/REGSYS_ARB_YRKE_STYRK08 2015-11-16 as yrke
+import fdb/BEFOLKNING_KJOENN as kjonn
+import fdb/BEFOLKNING_INVKAT as invkat
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+import fdb/ARBSTATUS_AKT_VARIGUF 2024-11-30 as uf_k
+import fdb/ARBSTATUS_AKT_ARBAP 2024-11-30 as aap_k
+
+generate ufore = 0
+replace ufore = 1 if uf_k == '1'
+assign-labels ufore jatxt
+generate helse = 0
+replace helse = 1 if uf_k == '1' | aap_k == '1'
+assign-labels helse jatxt
+
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+assign-labels innv innvtxt
+
+// Yrkesgrupper som i H8, pluss to tunge yrker utenfor helse: renhold og bygg
+generate yrkesgr = 9
+replace yrkesgr = 8 if substr(yrke, 1, 2) == '71'
+replace yrkesgr = 7 if substr(yrke, 1, 2) == '91'
+replace yrkesgr = 6 if inlist(yrke, '2261', '2262', '2263', '2264', '2265', '2266', '2267', '2269', '2634')
+replace yrkesgr = 6 if inlist(yrke, '3211', '3212', '3213', '3214', '3251', '3254', '3256', '3257', '3258', '3259')
+replace yrkesgr = 1 if inlist(yrke, '2211', '2212')
+replace yrkesgr = 2 if inlist(yrke, '2221', '2222', '2223')
+replace yrkesgr = 3 if yrke == '2224'
+replace yrkesgr = 4 if yrke == '5321'
+replace yrkesgr = 5 if inlist(yrke, '5322', '5329')
+assign-labels yrkesgr yrkesgrtxt
+
+// Tosiffer-yrke som kontroll. Ukjent yrke blir manglende.
+generate yrke2 = substr(yrke, 1, 2) if yrke != 'XXXX'
+
+generate aldgr15 = 3
+replace aldgr15 = 1 if alder15 < 40
+replace aldgr15 = 2 if alder15 >= 40 & alder15 < 50
+define-labels aldgr15txt 1 '30–39 år i 2015' 2 '40–49 år i 2015' 3 '50–56 år i 2015'
+assign-labels aldgr15 aldgr15txt
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+assign-labels kvinne jatxt
+
+textblock
+# Del B: sysselsatte i 2015, status i 2024
+
+Sysselsatte 30–56 år i november 2015 som var bosatt 1.1.2025 (39–65 år i 2024). Yrket er fra 2015.
+De som døde eller flyttet ut, er ikke med.
+
+## B1. Uføretrygd eller AAP i 2024 etter yrke i 2015 og innvandrerstatus (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate yrkesgr helse innv, rowpct
+
+textblock
+## B2. Uføretrygd i 2024 etter landgruppe og alder i 2015 (radprosent)
+endblock
+tabulate lgr ufore aldgr15, rowpct
+
+textblock
+## B3. Logistisk regresjon: uføretrygd i 2024 etter landgruppe, med alder og kjønn (oddsratio)
+endblock
+logit ufore i.lgr i.aldgr15 kvinne if !sysmiss(yrke2), or
+
+textblock
+## B4. Samme modell med kontroll for yrke i 2015 (40 grupper på tosiffernivå)
+Blir oddsratioene for landgruppene mye mindre enn i B3, forklarer yrket en stor del av forskjellen.
+endblock
+logit ufore i.lgr i.aldgr15 kvinne if !sysmiss(yrke2), control(i.yrke2) or
+
+textblock
+## B5. Uføretrygd eller AAP i 2024, med kontroll for yrke i 2015 (oddsratio)
+endblock
+logit helse i.lgr i.aldgr15 kvinne if !sysmiss(yrke2), control(i.yrke2) or
+
+citation

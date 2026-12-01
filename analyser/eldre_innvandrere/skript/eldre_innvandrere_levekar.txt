@@ -38,7 +38,7 @@
 //   SKATT_BANKINNSKUDD
 //
 // Laget 2026-11-30, v1. Landgrupper, botid og sivilstand som i eldre_innvandrere_sykehjem.txt (v3).
-// Resultat v1: res_eldre_innvandrere_levekar.txt
+// Resultat v1: ../resultat/res_eldre_innvandrere_levekar.txt
 // v2 2026-12-01: formue og bankinnskudd i husholdningen (avsnitt 3b, tabell 20–25, modell 26–27).
 // Tabell 0–19 er uendret, men får ny støy, så små tall kan avvike litt fra v1.
 // =====================================================================
