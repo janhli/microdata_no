@@ -1,0 +1,318 @@
+// =====================================================================
+// Eldre innvandrere i dag og om 10–20 år – hele landet og Akershus
+// (analyseideer.md, «Helse, landbakgrunn og eldre innvandrere», analyse H6)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Hvor mange eldre innvandrere er det, hvor bor de, og hvor mange blir det de neste
+// 10–20 årene? H4 og H7 viste at eldre innvandrere fra Øst-Europa, Asia og Afrika oftere bor med
+// voksne barn, og at de som bor alene, har lite inntekt og formue. H6 viser hvor stor gruppen blir.
+//
+// Del A: Bosatte 45 år og over 1.1.2026, etter landgruppe, alder, fylke og kommune i Akershus.
+//        Akershus er fylke 32 slik det er i dag, uten Gran.
+// Del B: Utviklingen: innvandrere 67+ 1.1.2011, 2016, 2021 og 2026.
+// Del C: Tiårskohort: bosatte 47+ 1.1.2016, og hvem som bodde i Norge, var døde eller hadde
+//        utvandret 1.1.2026. Andelen som fortsatt bor i Norge, ganges med antallet i dag i hver
+//        aldersgruppe. Det gir et grovt anslag for 2036 (og 2046) uten ny innvandring.
+//        Det er ikke en befolkningsframskriving. SSBs framskrivinger har egne tall for innvandrere.
+// Del D: Tilstrømming: innvandrere 67+ i 2026 som ikke bodde i Norge 1.1.2016.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO, BEFOLKNING_DOEDS_DATO
+//
+// Laget 2026-12-01, v1. Landgrupper som i eldre_innvandrere_sykehjem.txt og _levekar.txt.
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+// =====================================================================
+// Del A: bosatte 45+ 1.1.2026
+// =====================================================================
+create-dataset na2026
+
+// Kodelister brukt i flere datasett (definert én gang, etter at første datasett finnes)
+define-labels lgrtxt 0 'Ikke innvandrer' 1 'Innv. Norden' 2 'Innv. Vest-Europa, N-Amerika, Oseania' 3 'Innv. Øst-Europa' 4 'Innv. Asia med Tyrkia' 5 'Innv. Afrika' 6 'Innv. Latin-Amerika, uoppgitt'
+define-labels aldgrtxt 1 '45–56 år' 2 '57–66 år' 3 '67–79 år' 4 '80 år og over'
+define-labels eldretxt 1 '67–79 år' 2 '80 år og over'
+define-labels a5txt 1 '47–51' 2 '52–56' 3 '57–61' 4 '62–66' 5 '67–71' 6 '72–76' 7 '77–81' 8 '82–86' 9 '87+'
+define-labels innvtxt 0 'Ikke innvandrer' 1 'Innvandrer'
+define-labels fylketxt '03' 'Oslo' '11' 'Rogaland' '15' 'Møre og Romsdal' '18' 'Nordland' '31' 'Østfold' '32' 'Akershus' '33' 'Buskerud' '34' 'Innlandet' '39' 'Vestfold' '40' 'Telemark' '42' 'Agder' '46' 'Vestland' '50' 'Trøndelag' '55' 'Troms' '56' 'Finnmark' '21' 'Svalbard' '99' 'Uoppgitt'
+define-labels statustxt 1 'Bosatt 1.1.2026' 2 'Død 2016–2025' 3 'Utvandret o.a.'
+define-labels nyanktxt 0 'Kom før 2022' 1 'Kom 2022 eller senere'
+define-labels b16txt 0 'Ikke bosatt 1.1.2016' 1 'Bosatt 1.1.2016'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2026-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+// Alder ved utgangen av 2025 (som Statistikkbanken for 1.1.2026)
+generate alder = 2026 - 1 - int(faarmnd/100)
+keep if alder >= 45
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// Bosted 1.1.2016, til del D
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as kommune16
+
+generate fylke = substr(kommune, 1, 2)
+assign-labels fylke fylketxt
+
+// Landgruppe. Rekkefølgen i recode betyr noe: Norden og Øst-Europa før det brede Europa-intervallet.
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+assign-labels innv innvtxt
+
+generate aldgr = 4
+replace aldgr = 1 if alder < 57
+replace aldgr = 2 if alder >= 57 & alder < 67
+replace aldgr = 3 if alder >= 67 & alder < 80
+assign-labels aldgr aldgrtxt
+
+// Femårsgrupper fra 47 år, de samme som i kohorten i del C (45–46 år er ikke med)
+generate a5 = 0
+replace a5 = 1 if alder >= 47 & alder < 52
+replace a5 = 2 if alder >= 52 & alder < 57
+replace a5 = 3 if alder >= 57 & alder < 62
+replace a5 = 4 if alder >= 62 & alder < 67
+replace a5 = 5 if alder >= 67 & alder < 72
+replace a5 = 6 if alder >= 72 & alder < 77
+replace a5 = 7 if alder >= 77 & alder < 82
+replace a5 = 8 if alder >= 82 & alder < 87
+replace a5 = 9 if alder >= 87
+assign-labels a5 a5txt
+
+// Kom i 2022 eller senere (mest flyktninger fra Ukraina). Med i tallene, men vist for seg.
+generate ankaar = int(forstdato/10000)
+generate nyank = 0
+replace nyank = 1 if invkat == 'B' & ankaar >= 2022
+assign-labels nyank nyanktxt
+
+// Bodde i Norge 1.1.2016 (del D)
+generate b16 = 0
+replace b16 = 1 if !sysmiss(kommune16)
+assign-labels b16 b16txt
+
+textblock
+# Eldre innvandrere i dag og framover (H6, versjon 1)
+
+Bosatte 45 år og over 1.1.2026 (alder ved utgangen av 2025). Innvandrere er født i utlandet av
+utenlandsfødte foreldre (innvandringskategori B). Tallene er støylagt, og celler med 1–4 vises som 0.
+
+## A1. Bosatte etter landgruppe og aldersgruppe, hele landet (antall)
+De som er 57–66 år i dag, er 67–76 år om ti år. De som er 45–56 år, er 65–76 år om tjue år.
+Sammenlign totalene med SSBs statistikk over innvandrere etter alder for 1.1.2026.
+endblock
+tabulate lgr aldgr
+
+textblock
+## A2. Innvandrere i femårsgrupper etter landgruppe (antall)
+Grunnlaget for anslaget i del C.
+endblock
+tabulate lgr a5 if a5 > 0
+
+textblock
+## A3. Innvandrere 67+ som kom i 2022 eller senere (antall)
+Disse er med i A1 og A2. I H4 og H7 ble de holdt utenfor, fordi mange bodde i mottak.
+endblock
+tabulate lgr nyank if alder >= 67 & innv == 1
+
+textblock
+## A4. Innvandrere etter fylke og aldersgruppe (antall)
+endblock
+tabulate fylke aldgr if innv == 1
+
+textblock
+## A5. Andel innvandrere i hver aldersgruppe etter fylke (radprosent)
+Les kolonnen «Innvandrer». Andelen blant 57–66 år viser omtrent hvor stor andelen blant 67–76 år blir
+om ti år.
+endblock
+tabulate fylke innv aldgr, rowpct
+
+textblock
+## A6. Innvandrere etter landgruppe og fylke, 67 år og over (antall)
+endblock
+tabulate fylke lgr if alder >= 67 & innv == 1
+
+textblock
+# Akershus (uten Gran)
+
+## A7. Innvandrere i Akershus etter kommune og aldersgruppe (antall)
+Små kommuner har få eldre innvandrere, og celler med 1–4 vises som 0.
+endblock
+tabulate kommune aldgr if fylke == '32' & innv == 1
+
+textblock
+## A8. Andel innvandrere i hver aldersgruppe etter kommune i Akershus (radprosent)
+Les kolonnen «Innvandrer».
+endblock
+tabulate kommune innv aldgr if fylke == '32', rowpct
+
+textblock
+## A9. Innvandrere i Akershus etter landgruppe og aldersgruppe (antall)
+endblock
+tabulate lgr aldgr if fylke == '32' & innv == 1
+
+textblock
+## A10. Innvandrere i Akershus i femårsgrupper etter landgruppe (antall)
+Grunnlaget for et anslag for Akershus med kohortandelene i del C.
+endblock
+tabulate lgr a5 if fylke == '32' & innv == 1 & a5 > 0
+
+// =====================================================================
+// Del D: tilstrømming (i samme datasett)
+// =====================================================================
+textblock
+# Tilstrømming
+
+## D1. Innvandrere 67+ 1.1.2026 etter om de bodde i Norge 1.1.2016 (radprosent)
+De som ikke bodde her i 2016, har kommet de siste ti årene (familiegjenforening med voksne barn,
+flukt). Hvis tilstrømmingen fortsetter, kommer de i tillegg til anslaget i del C.
+endblock
+tabulate lgr b16 if alder >= 67 & innv == 1, rowpct
+tabulate lgr b16 if alder >= 67 & innv == 1
+
+textblock
+## D2. Samme tabell uten dem som kom i 2022 eller senere (antall)
+endblock
+tabulate lgr b16 if alder >= 67 & innv == 1 & nyank == 0
+
+// =====================================================================
+// Del B: utviklingen 2011–2026, innvandrere 67+
+// =====================================================================
+create-dataset h2011
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2011-01-01 as kommune
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2011 - 1 - int(faarmnd/100)
+keep if alder >= 67
+import fdb/BEFOLKNING_INVKAT as invkat
+keep if invkat == 'B'
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+assign-labels landbak lgrtxt
+generate eldre = 1
+replace eldre = 2 if alder >= 80
+assign-labels eldre eldretxt
+
+textblock
+# Utviklingen 2011–2026
+
+## B1. Innvandrere 67+ 1.1.2011 etter landgruppe (antall)
+endblock
+tabulate landbak eldre
+
+create-dataset h2016
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as kommune
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2016 - 1 - int(faarmnd/100)
+keep if alder >= 67
+import fdb/BEFOLKNING_INVKAT as invkat
+keep if invkat == 'B'
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+assign-labels landbak lgrtxt
+generate eldre = 1
+replace eldre = 2 if alder >= 80
+assign-labels eldre eldretxt
+
+textblock
+## B2. Innvandrere 67+ 1.1.2016 etter landgruppe (antall)
+endblock
+tabulate landbak eldre
+
+create-dataset h2021
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2021-01-01 as kommune
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2021 - 1 - int(faarmnd/100)
+keep if alder >= 67
+import fdb/BEFOLKNING_INVKAT as invkat
+keep if invkat == 'B'
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+assign-labels landbak lgrtxt
+generate eldre = 1
+replace eldre = 2 if alder >= 80
+assign-labels eldre eldretxt
+
+textblock
+## B3. Innvandrere 67+ 1.1.2021 etter landgruppe (antall)
+For 1.1.2026, se tabell A1 (kolonnene 67–79 og 80+).
+endblock
+tabulate landbak eldre
+
+// =====================================================================
+// Del C: tiårskohort 2016–2026
+// =====================================================================
+create-dataset kohort
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as kommune16
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2016 - 1 - int(faarmnd/100)
+keep if alder >= 47
+import fdb/BEFOLKNING_INVKAT as invkat
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_DOEDS_DATO
+import fdb/BEFOLKNING_DOEDS_DATO as dodsdato
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2026-01-01 as kommune26
+
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B'
+assign-labels lgr lgrtxt
+
+// Femårsgrupper etter alder 1.1.2016 (samme grupper som A2, ti år tidligere)
+generate a5 = 9
+replace a5 = 1 if alder < 52
+replace a5 = 2 if alder >= 52 & alder < 57
+replace a5 = 3 if alder >= 57 & alder < 62
+replace a5 = 4 if alder >= 62 & alder < 67
+replace a5 = 5 if alder >= 67 & alder < 72
+replace a5 = 6 if alder >= 72 & alder < 77
+replace a5 = 7 if alder >= 77 & alder < 82
+replace a5 = 8 if alder >= 82 & alder < 87
+assign-labels a5 a5txt
+
+// Status 1.1.2026. Manglende dødsdato settes til 0 før sammenligningen.
+generate dd = dodsdato
+replace dd = 0 if sysmiss(dodsdato)
+generate status = 3
+replace status = 2 if dd >= 20160101 & dd < 20260101
+replace status = 1 if !sysmiss(kommune26)
+assign-labels status statustxt
+
+textblock
+# Tiårskohort 2016–2026
+
+## C1. Kontroll: ikke-innvandrere 47+ 1.1.2016 etter status 1.1.2026 (radprosent)
+Andelen døde bør følge dødeligheten i befolkningen: lav for 47–56 år, rundt halvparten for 82–86 år.
+endblock
+tabulate a5 status if lgr == 0, rowpct
+
+textblock
+## C2. Status 1.1.2026 etter landgruppe og alder 1.1.2016 (radprosent)
+Les kolonnen «Bosatt 1.1.2026» for hver landgruppe og aldersgruppe. Den andelen ganges med antallet
+ti år yngre i tabell A2 (for Akershus A10) for å anslå antallet i 2036. Eksempel: andelen bosatt blant
+57–61-åringer i 2016 ganget med antallet 57–61 år i 2026 gir et anslag for 67–71-åringer i 2036.
+Utvandret omfatter også personer som er registrert med annen status enn bosatt.
+endblock
+tabulate lgr status a5, rowpct
+
+textblock
+## C3. Antall i kohorten etter landgruppe og alder 1.1.2016
+Små grupper gir usikre andeler i C2.
+endblock
+tabulate lgr a5
+
+citation

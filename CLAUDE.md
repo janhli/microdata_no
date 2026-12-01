@@ -85,6 +85,8 @@ Når du bruker eksemplene, legg merke til dette:
   (hele landet, 1.1.2024). Analyse H4 i `analyseideer.md`, for et arrangement om helse og eldre innvandrere.
 - `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt`: levekår for eldre innvandrere 67+ (boform,
   lavinntekt, supplerende stønad, trangbodd, eie/leie). Analyse H7.
+- `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt`: antall eldre innvandrere i dag og om 10–20 år,
+  hele landet etter fylke og Akershus (uten Gran) etter kommune. Analyse H6.
 - `analyseideer.md`: forslag til videre analyser basert på fødselsdatasettet, med status. Oppdater
   statusen når en analyse starter eller er ferdig.
 

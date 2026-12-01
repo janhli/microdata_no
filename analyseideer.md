@@ -187,7 +187,7 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 | H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | Ikke startet |
 | H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
 | H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
-| H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | Ikke startet |
+| H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt` |
 | H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/eldre_innvandrere_levekar.txt` |
 | H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | Ikke startet |
 
@@ -282,6 +282,36 @@ Resultat: `skript/resultat/res_eldre_innvandrere_sykehjem_v2.txt` (avrundet).
 
 - Antall innvandrere 55–66, 67–79 og 80+ etter landgruppe og fylke/kommune. Avklar om Gran skal være
   med hvis analysen gjelder Akershus.
+- **Avklart 2026-12-01:** Akershus uten Gran.
+- **v1 (2026-12-01):** `analyser/eldre_innvandrere/eldre_innvandrere_framover.txt`. Bosatte 45+ 1.1.2026
+  etter landgruppe, alder, fylke og kommune i Akershus. Utviklingen for 67+ 2011–2026. Tiårskohort
+  2016–2026 (bosatt, død, utvandret) som grunnlag for et grovt anslag for 2036/2046 uten ny
+  innvandring. Tilstrømming: 67+ i 2026 som ikke bodde i Norge i 2016.
+
+### H6 – resultat første kjøring (2026-12-01)
+
+Resultat og anslag: `analyser/eldre_innvandrere/res_eldre_innvandrere_framover.txt`.
+
+- **I dag:** 69 400 innvandrere 67+ (7,2 % av alle 67+), hvorav 15 000 er 80+. 6 400 kom i 2022 eller
+  senere, 5 300 av dem fra Øst-Europa (trolig Ukraina).
+- **Rask vekst:** 24 800 i 2011, 33 800 i 2016, 45 900 i 2021 og 69 400 i 2026. Asia gikk fra 4 100 til
+  18 300.
+- **Anslag uten ny innvandring:** 124 000 i 2036 og 193 000 i 2046 (11 % og 16 % av alle 67+). Antallet 77+
+  tredobles til 73 000 i 2046. Veksten kommer fra Asia og Øst-Europa, som hver går fra 18 000 til 60 000.
+  Ikke-innvandrere 67+ øker bare 14 %.
+- **Akershus (uten Gran):** 11 700 innvandrere 67+ i dag, anslagsvis 20 700 i 2036 og 33 100 i 2046.
+  Asia er største gruppe (3 800 nå, 12 100 i 2046). Lørenskog har høyest andel: 30 % av 57–66-åringene
+  og 18 % av 67–79-åringene er innvandrere. Lillestrøm, Ullensaker og Rælingen har 24 % blant 57–66.
+- **Geografi:** Andelen innvandrere blant 67–79 er 20,5 % i Oslo og 11,1 % i Akershus, mot 4–5 % i
+  Nordland, Troms, Trøndelag og Møre og Romsdal.
+- **Utvandring:** 14–24 % av europeiske innvandrere 47–66 år flyttet ut i løpet av ti år, mot 4–7 % fra
+  Asia og Afrika. Asiatiske og afrikanske innvandrere blir altså i Norge når de blir gamle.
+- **Datafeil:** 32–35 % av asiatiske og afrikanske innvandrere som var 87+ i 2016, står som bosatt i 2026
+  (97+ år). Trolig dødsfall i utlandet som ikke er registrert. Påvirker anslaget lite.
+- **Forbehold:** Anslaget er ikke en framskriving. Det forutsetter dødelighet og utvandring som i
+  2016–2026 og ingen ny innvandring. Uten 2022+ kom bare 5 % av dagens innvandrere 67+ de siste ti årene,
+  så ny innvandring betyr lite for de eldste. Ukrainerne kan reise hjem. Sammenlign med SSBs
+  befolkningsframskrivinger for innvandrere før tallene brukes utad.
 
 ## H7. Levekår for eldre innvandrere
 

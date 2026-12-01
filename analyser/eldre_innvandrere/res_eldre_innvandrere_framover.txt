@@ -1,0 +1,138 @@
+Resultat: eldre_innvandrere_framover.txt (H6, v1), kjørt 2026-12-01, no.ssb.fdb:60.
+Avrundet og forkortet fra utskriften. Støylagt av microdata.no. Akershus = fylke 32 uten Gran.
+
+## A1. Bosatte 1.1.2026 (antall): 45–56; 57–66; 67–79; 80+
+Ikke innv.; 659 060; 575 169; 620 265; 269 961
+Norden; 15 767; 10 675; 8 297; 4 134
+Vest-Europa mv.; 28 213; 15 401; 9 956; 4 162
+Øst-Europa; 88 782; 34 981; 15 120; 2 576
+Asia; 60 248; 30 471; 15 388; 2 918
+Afrika; 23 651; 9 651; 3 556; 742
+Latin-Am./uoppg.; 7 776; 3 814; 2 115; 440
+Alle innvandrere; 224 437; 104 993; 54 432; 14 972
+
+## A2. Innvandrere i femårsgrupper, hele landet (antall)
+lgr; 47–51; 52–56; 57–61; 62–66; 67–71; 72–76; 77–81; 82–86; 87+
+Ikke innv.; 258 323; 302 772; 302 192; 272 971; 258 434; 230 256; 203 773; 114 298; 83 472
+Norden; 6 733; 6 144; 5 830; 4 848; 3 667; 2 958; 2 843; 1 689; 1 275
+Vest-Europa mv.; 12 315; 10 609; 8 792; 6 601; 4 474; 3 546; 3 032; 1 846; 1 224
+Øst-Europa; 40 529; 28 769; 20 012; 14 975; 8 783; 4 736; 2 207; 1 153; 816
+Asia; 26 128; 21 632; 17 548; 12 927; 8 550; 4 954; 2 759; 1 238; 797
+Afrika; 10 620; 7 933; 5 876; 3 772; 2 016; 1 105; 635; 305; 235
+Latin-Am./uoppg.; 3 579; 2 531; 2 075; 1 735; 1 156; 689; 396; 195; 106
+
+## A3. Innvandrere 67+ som kom 2022 eller senere
+6 375 av 69 403. Øst-Europa 5 326 (30 % av alle østeuropeere 67+), Asia 578, Vest-Europa 238.
+
+## A4–A5. Innvandrere etter fylke: antall 67+; andel innvandrere blant 45–56 / 57–66 / 67–79 / 80+ (%)
+Oslo; 16 145; 39.2 / 31.7 / 20.5 / 13.8
+Akershus; 11 716; 30.8 / 19.1 / 11.1 / 7.9
+Buskerud; 3 903; 29.7 / 17.6 / 8.7 / 5.8
+Rogaland; 5 514; 26.4 / 15.9 / 8.5 / 4.4
+Østfold; 4 491; 25.3 / 15.6 / 8.2 / 5.9
+Vestfold; 3 212; 22.5 / 13.0 / 6.6 / 5.8
+Finnmark; 809; 22.5 / 13.1 / 7.0 / 3.4
+Møre og Romsdal; 2 057; 22.2 / 11.7 / 4.5 / 2.3
+Vestland; 5 599; 21.9 / 12.4 / 5.7 / 3.3
+Agder; 4 033; 20.7 / 13.2 / 7.6 / 6.1
+Telemark; 2 131; 20.0 / 12.6 / 6.4 / 4.4
+Troms; 1 183; 19.1 / 9.6 / 4.6 / 1.9
+Trøndelag; 3 410; 18.1 / 9.8 / 4.6 / 2.5
+Innlandet; 3 613; 17.5 / 9.8 / 4.9 / 3.2
+Nordland; 1 593; 17.3 / 8.8 / 3.7 / 1.9
+Hele landet: 15.8 % av alle 45+ er innvandrere.
+
+## A6. Innvandrere 67+ etter landgruppe, største fylker
+Oslo: Asia 6 209, Øst-Europa 2 986, Vest-Europa 2 441, Afrika 1 954, Norden 1 910
+Akershus: Asia 3 753, Øst-Europa 2 422, Vest-Europa 2 389, Norden 2 263, Afrika 542
+
+## A7–A8. Akershus etter kommune: innvandrere 67+ (antall); andel innvandrere 57–66 / 67–79 / 80+ (%)
+Bærum; 2 432; 19.0 / 11.8 / 9.3
+Lillestrøm; 1 615; 23.7 / 13.7 / 8.5
+Asker; 1 545; 16.5 / 10.1 / 7.8
+Lørenskog; 1 145; 30.5 / 18.4 / 10.7
+Nordre Follo; 1 055; 18.2 / 11.2 / 7.4
+Ullensaker; 622; 24.5 / 12.7 / 8.1
+Nesodden; 367; 15.3 / 10.6 / 9.2
+Nittedal; 372; 16.1 / 11.9 / 7.4
+Rælingen; 323; 23.8 / 13.5 / 8.8
+Eidsvoll; 317; 16.1 / 7.6 / 6.5
+Ås; 309; 20.7 / 11.0 / 8.1
+Vestby; 292; 17.6 / 9.2 / 7.7
+Nes; 272; 12.6 / 7.2 / 5.2
+Frogn; 245; 11.3 / 7.3 / 6.5
+Nannestad; 217; 20.7 / 11.8 / 6.0
+Aurskog-Høland; 178; 13.1 / 5.6 / 4.3
+Enebakk; 132; 16.4 / 8.8 / 5.3
+Lunner; 91; 10.2 / 5.2 / 4.2
+Jevnaker; 70; 11.8 / 5.9 / 3.1
+Gjerdrum; 61; 12.7 / 5.9 / 4.7
+Hurdal; 41; 14.0 / 7.4 / 5.7
+
+## A9–A10. Akershus, innvandrere (antall): 45–56; 57–66; 67–79; 80+
+Norden; 3 553; 2 265; 1 458; 809
+Vest-Europa mv.; 4 670; 2 341; 1 624; 764
+Øst-Europa; 14 510; 5 160; 2 025; 400
+Asia; 11 599; 5 834; 3 139; 616
+Afrika; 3 589; 1 236; 444; 100
+Latin-Am./uoppg.; 1 225; 566; 281; 63
+Femårsgruppene (A10) står i utskriften og er brukt i anslaget under.
+
+## B. Innvandrere 67+ (antall): 2011; 2016; 2021; 2026
+Norden; 7 941; 9 882; 11 157; 12 431
+Vest-Europa mv.; 7 727; 9 783; 11 774; 14 118
+Øst-Europa; 3 542; 4 758; 7 552; 17 696 (12 370 uten dem som kom 2022+)
+Asia; 4 064; 6 768; 11 141; 18 306
+Afrika; 949; 1 639; 2 652; 4 298
+Latin-Am./uoppg.; 581; 956; 1 586; 2 555
+Alle; 24 804; 33 786; 45 855; 69 404 (63 021 uten 2022+)
+80+: 6 377 (2011); 7 767 (2016); 10 259 (2021); 14 972 (2026)
+
+## C1. Kontroll, ikke-innvandrere 47+ i 2016, status 2026 (% bosatt / død / utvandret)
+47–51: 96.9 / 2.7 / 0.4; 62–66: 87.8 / 12.0 / 0.3; 77–81: 47.5 / 52.4 / 0.0; 87+: 5.9 / 94.1 / 0.1
+Rimelig sammenlignet med dødeligheten i befolkningen.
+
+## C2. Andel bosatt i Norge ti år senere (%), etter alder 2016
+lgr; 47–51; 52–56; 57–61; 62–66; 67–71; 72–76; 77–81; 82–86; 87+
+Ikke innv.; 96.9; 95.2; 92.2; 87.8; 80.1; 67.8; 47.5; 24.0; 5.9
+Norden; 83.5; 82.1; 76.5; 74.1; 74.3; 68.0; 49.3; 28.4; 8.5
+Vest-Europa mv.; 82.5; 81.2; 78.7; 78.0; 77.5; 67.8; 50.4; 28.2; 11.0
+Øst-Europa; 79.6; 77.9; 70.2; 73.0; 73.1; 61.3; 45.7; 26.3; 19.0
+Asia; 94.3; 93.0; 90.4; 85.1; 78.3; 64.3; 49.6; 37.5; 34.8
+Afrika; 91.0; 89.7; 85.7; 81.7; 77.0; 68.0; 60.0; 39.7; 31.6
+Latin-Am./uoppg.; 91.3; 89.1; 85.3; 80.8; 74.8; 72.9; 55.4; 43.5; 27.9
+Utvandret 47–66 år: 14–17 % (Norden, Vest-Europa), 17–24 % (Øst-Europa), 4–7 % (Asia, Afrika).
+Merk: 32–35 % «bosatt» blant asiatiske og afrikanske innvandrere 87+ (dvs. 97+ i 2026) er urimelig
+høyt. Trolig dødsfall i utlandet som ikke er registrert, eller feil fødselsår. Andelene for 77+ er
+derfor erstattet med ikke-innvandrernes i hovedanslaget (det endrer totalen med under 1 %).
+
+## C3. Kohorten (antall 2016): ingen grupper under 40, Afrika 87+ = 77, Latin-Am. 87+ = 43.
+
+## D. Tilstrømming: innvandrere 67+ i 2026 som ikke bodde i Norge 1.1.2016
+Alle: 9 697 av 69 404 (14 %). Uten dem som kom 2022+: 3 321 av 63 019 (5 %).
+Øst-Europa 6 172 (35 %, men 840 uten 2022+), Asia 1 588 (9 %), Vest-Europa 915, Norden 531, Afrika 302.
+
+## Anslag (regnet ut etter kjøringen, skript: verktoy/h6_anslag.py)
+Antall 2026 i femårsgrupper (A2, A10) ganget med andelen bosatt ti år senere (C2), én gang for
+2036 og to ganger for 2046. Uten ny innvandring. For 77+ er ikke-innvandrernes andeler brukt.
+Akershus bruker landsandelene.
+
+Hele landet; 67+ 2026; 67+ 2036; 67+ 2046; 77+ 2026; 77+ 2036; 77+ 2046
+Norden; 12 432; 14 617; 15 676; 5 807; 6 566; 7 639
+Vest-Europa mv.; 14 122; 19 891; 25 903; 6 102; 7 827; 11 190
+Øst-Europa; 17 695; 35 680; 59 803; 4 176; 10 694; 20 796
+Asia; 18 298; 38 400; 62 929; 4 794; 11 534; 23 537
+Afrika; 4 296; 10 813; 21 013; 1 175; 2 693; 6 916
+Latin-Am./uoppg.; 2 542; 4 779; 7 499; 697; 1 608; 2 891
+Alle innvandrere; 69 385; 124 181; 192 823; 22 751; 40 922; 72 970
+Ikke-innvandrere; 890 233; 1 010 394; 1 012 785; 401 543; 492 099; 528 843
+Andel innvandrere; 7.2 %; 10.9 %; 16.0 %; 5.4 %; 7.7 %; 12.1 %
+
+Akershus; 67+ 2026; 67+ 2036; 67+ 2046; 77+ 2026; 77+ 2036; 77+ 2046
+Norden; 2 264; 2 880; 3 365; 1 109; 1 168; 1 557
+Vest-Europa mv.; 2 383; 3 117; 4 171; 1 116; 1 279; 1 721
+Øst-Europa; 2 416; 5 125; 9 327; 617; 1 442; 3 022
+Asia; 3 757; 7 497; 12 057; 1 002; 2 357; 4 543
+Afrika; 530; 1 375; 3 016; 143; 328; 886
+Latin-Am./uoppg.; 340; 684; 1 168; 97; 217; 418
+Alle innvandrere; 11 690; 20 678; 33 104; 4 084; 6 790; 12 147
