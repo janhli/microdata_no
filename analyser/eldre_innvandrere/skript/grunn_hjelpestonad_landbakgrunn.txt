@@ -1,0 +1,215 @@
+// =====================================================================
+// Grunn- og hjelpestønad etter landbakgrunn: får grupper med høyt behov ytelsene?
+// (analyser/eldre_innvandrere/notater/analyseplan.md, analyse H5)
+// Laget med hjelp fra en KI-agent (microdata-no-hjelper). Kontroller variabler, populasjon og resultater selv: du er ansvarlig for skriptet.
+//
+// Problemstilling: Mottar innvandrere og barn med innvandrerforeldre grunn- og hjelpestønad like
+// ofte som andre med samme behov? Et gap kan tyde på at rettighetene er lite kjent.
+//
+// Ytelser (folketrygden):
+//   - Grunnstønad: dekker ekstrautgifter på grunn av varig sykdom, skade eller lyte (transport, slitasje
+//     på klær, fordyret kosthold o.a.). Alle aldre.
+//   - Hjelpestønad: til den som har særskilt behov for tilsyn og pleie. Gis i dag i hovedsak for barn
+//     (til foreldrene). Sjekk gjeldende regler før tolkning for voksne.
+// Behov kan ikke måles direkte. Vi sammenligner derfor grupper med antatt likt behov:
+//   - voksne 18–66 år med uføretrygd (som i H1)
+//   - alle innenfor samme alder
+//
+// Populasjon: bosatte 1.1.2025, alle aldre (alder ved utgangen av 2024). Mottak 1.12.2024.
+//
+// Variabler (https://microdata.no/discovery/variable/no.ssb.fdb/60/<NAVN>):
+//   GRUNNSTFDT_MOTTAK, HJELPSTFDT_MOTTAK, INNTEKT_GRUNN_HJELP, ARBSTATUS_AKT_VARIGUF,
+//   BEFOLKNING_KOMMNR_FORMELL, BEFOLKNING_FOEDSELS_AAR_MND, BEFOLKNING_KJOENN, BEFOLKNING_INVKAT,
+//   BEFOLKNING_LANDBAK3GEN, BEFOLKNING_FORSTDATO
+//
+// Laget 2026-12-04, v1. Landgrupper som i de andre skriptene om eldre innvandrere.
+// =====================================================================
+
+require no.ssb.fdb:60 as fdb
+
+create-dataset pers
+
+define-labels lgrtxt 0 'Uten innvandrerbakgrunn' 1 'Norden' 2 'Vest-Europa, N-Amerika, Oseania' 3 'Øst-Europa' 4 'Asia med Tyrkia' 5 'Afrika' 6 'Latin-Amerika, uoppgitt'
+define-labels innv3txt 0 'Uten innvandrerbakgrunn' 1 'Innvandrere' 2 'Norskfødte med innvandrerforeldre'
+define-labels aldgrtxt 1 '0–5 år' 2 '6–17 år' 3 '18–29 år' 4 '30–49 år' 5 '50–66 år' 6 '67–79 år' 7 '80 år og over'
+define-labels botgrtxt 0 'Ikke innvandrer' 1 'Under 5 år' 2 '5–9 år' 3 '10–19 år' 4 '20 år og mer' 9 'Ukjent'
+define-labels fylketxt '03' 'Oslo' '11' 'Rogaland' '15' 'Møre og Romsdal' '18' 'Nordland' '31' 'Østfold' '32' 'Akershus' '33' 'Buskerud' '34' 'Innlandet' '39' 'Vestfold' '40' 'Telemark' '42' 'Agder' '46' 'Vestland' '50' 'Trøndelag' '55' 'Troms' '56' 'Finnmark' '21' 'Svalbard' '99' 'Uoppgitt'
+define-labels jatxt 0 'Nei' 1 'Ja'
+
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KOMMNR_FORMELL
+import fdb/BEFOLKNING_KOMMNR_FORMELL 2025-01-01 as kommune
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FOEDSELS_AAR_MND
+import fdb/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2025 - 1 - int(faarmnd/100)
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_KJOENN
+import fdb/BEFOLKNING_KJOENN as kjonn
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_INVKAT
+import fdb/BEFOLKNING_INVKAT as invkat
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_LANDBAK3GEN
+import fdb/BEFOLKNING_LANDBAK3GEN as landbak
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/BEFOLKNING_FORSTDATO
+import fdb/BEFOLKNING_FORSTDATO as forstdato
+// Forløpsvariabler kan importeres på en dato (status den dagen). Siste dato er 2024-12-01.
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/GRUNNSTFDT_MOTTAK
+import fdb/GRUNNSTFDT_MOTTAK 2024-12-01 as grunn_k
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/HJELPSTFDT_MOTTAK
+import fdb/HJELPSTFDT_MOTTAK 2024-12-01 as hjelp_k
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/INNTEKT_GRUNN_HJELP
+import fdb/INNTEKT_GRUNN_HJELP 2024-12-31 as gh_belop
+// https://microdata.no/discovery/variable/no.ssb.fdb/60/ARBSTATUS_AKT_VARIGUF
+import fdb/ARBSTATUS_AKT_VARIGUF 2024-11-30 as uf_k
+
+// ---------------------------------------------------------------------
+// Avledede variabler
+// ---------------------------------------------------------------------
+generate grunn = 0
+replace grunn = 1 if grunn_k == '1'
+assign-labels grunn jatxt
+generate hjelp = 0
+replace hjelp = 1 if hjelp_k == '1'
+assign-labels hjelp jatxt
+generate gh = 0
+replace gh = 1 if grunn == 1 | hjelp == 1
+assign-labels gh jatxt
+// Kontroll: utbetalt grunn- eller hjelpestønad i 2024 (beløp over 0). Manglende = ingen utbetaling.
+generate gh_utb = 0
+replace gh_utb = 1 if gh_belop > 0
+assign-labels gh_utb jatxt
+
+generate ufore = 0
+replace ufore = 1 if uf_k == '1'
+assign-labels ufore jatxt
+
+// Landgruppe for innvandrere og norskfødte med innvandrerforeldre (LANDBAK3GEN er foreldrenes land
+// for norskfødte med innvandrerforeldre)
+destring landbak
+recode landbak (101/106 = 1) (111 113 115 120 122 124 125 131 133 135 136 138 140 142 146 148 152 155/161 195 = 3) (112/199 = 2) (143 404/578 = 4) (203/393 = 5) (612 684 802/840 = 2) (601/775 = 6) (980 990 = 6)
+generate lgr = 0
+replace lgr = landbak if invkat == 'B' | invkat == 'C'
+assign-labels lgr lgrtxt
+
+generate innv3 = 0
+replace innv3 = 1 if invkat == 'B'
+replace innv3 = 2 if invkat == 'C'
+assign-labels innv3 innv3txt
+
+generate innv = 0
+replace innv = 1 if invkat == 'B'
+
+generate botid = 2024 - int(forstdato/10000)
+generate botgr = 0
+replace botgr = 9 if invkat == 'B'
+replace botgr = 1 if invkat == 'B' & botid < 5
+replace botgr = 2 if invkat == 'B' & botid >= 5 & botid < 10
+replace botgr = 3 if invkat == 'B' & botid >= 10 & botid < 20
+replace botgr = 4 if invkat == 'B' & botid >= 20
+assign-labels botgr botgrtxt
+
+generate aldgr = 7
+replace aldgr = 1 if alder < 6
+replace aldgr = 2 if alder >= 6 & alder < 18
+replace aldgr = 3 if alder >= 18 & alder < 30
+replace aldgr = 4 if alder >= 30 & alder < 50
+replace aldgr = 5 if alder >= 50 & alder < 67
+replace aldgr = 6 if alder >= 67 & alder < 80
+assign-labels aldgr aldgrtxt
+
+generate barn = 0
+replace barn = 1 if alder < 18
+
+generate kvinne = 0
+replace kvinne = 1 if kjonn == '2'
+assign-labels kvinne jatxt
+
+generate fylke = substr(kommune, 1, 2)
+assign-labels fylke fylketxt
+
+// ---------------------------------------------------------------------
+// Tabeller
+// ---------------------------------------------------------------------
+textblock
+# Grunn- og hjelpestønad etter landbakgrunn (H5, versjon 1)
+
+Bosatte 1.1.2025, alle aldre (alder ved utgangen av 2024). Mottak av grunnstønad og hjelpestønad
+1.12.2024. Andelene vises som radprosent. Tallene er støylagt, og celler med 1–4 vises som 0.
+
+## 0a. Kontroll: grunnstønad mot hjelpestønad, alle (antall)
+endblock
+tabulate grunn hjelp
+
+textblock
+## 0b. Kontroll: mottak 1.12.2024 mot utbetalt beløp i 2024 (antall)
+De fleste med mottak bør ha utbetaling. Mange med utbetaling uten mottak 1.12. betyr at stønaden ofte
+er kortvarig, eller at importen av forløpet på en dato ikke virker som ventet.
+endblock
+tabulate gh gh_utb
+
+textblock
+## 1. Grunnstønad etter alder og innvandringskategori (radprosent)
+Les kolonnen «Ja».
+endblock
+tabulate aldgr grunn innv3, rowpct
+
+textblock
+## 2. Hjelpestønad etter alder og innvandringskategori (radprosent)
+Les kolonnen «Ja». Hjelpestønad gis i dag i hovedsak for barn.
+endblock
+tabulate aldgr hjelp innv3, rowpct
+
+textblock
+## 3. Barn 0–17 år: hjelpestønad etter landbakgrunn og innvandringskategori (radprosent)
+Hjelpestønad for barn gis til foreldrene når barnet trenger mer tilsyn og pleie enn andre barn på
+samme alder. Behovet (sykdom og funksjonsnedsettelse) bør være omtrent likt fordelt. Lavere andel i
+en gruppe kan tyde på at foreldrene ikke kjenner ordningen.
+endblock
+tabulate lgr hjelp innv3 if barn == 1, rowpct
+
+textblock
+## 4. Barn 0–17 år: grunnstønad etter landbakgrunn (radprosent)
+endblock
+tabulate lgr grunn if barn == 1, rowpct
+
+textblock
+## 5. Uføretrygdede 18–66 år: grunnstønad etter landbakgrunn (radprosent)
+Blant dem som har uføretrygd, er behovet for grunnstønad trolig mer likt enn i hele befolkningen.
+endblock
+tabulate lgr grunn if ufore == 1 & alder >= 18 & alder <= 66, rowpct
+
+textblock
+## 6. Uføretrygdede innvandrere 18–66 år: grunnstønad etter botid (radprosent)
+endblock
+tabulate botgr grunn if ufore == 1 & innv == 1 & botgr != 9 & alder >= 18 & alder <= 66, rowpct
+
+textblock
+## 7. Eldre 67+: grunnstønad etter landbakgrunn og alder (radprosent)
+endblock
+tabulate lgr grunn aldgr if alder >= 67, rowpct
+
+textblock
+## 8. Grunn- eller hjelpestønad etter bostedsfylke og innvandringskategori (radprosent)
+endblock
+tabulate fylke gh innv3, rowpct
+
+textblock
+## 9. Akershus: barn 0–17 år med hjelpestønad og uføretrygdede med grunnstønad, etter landbakgrunn (radprosent)
+endblock
+tabulate lgr hjelp if fylke == '32' & barn == 1, rowpct
+tabulate lgr grunn if fylke == '32' & ufore == 1 & alder >= 18 & alder <= 66, rowpct
+
+// ---------------------------------------------------------------------
+// Regresjoner
+// ---------------------------------------------------------------------
+textblock
+## 10. Logistisk regresjon: hjelpestønad blant barn 0–17 år (oddsratio)
+Referanse: barn uten innvandrerbakgrunn. Alder (i år) og kjønn holdes like. Innvandrerbarn og
+norskfødte med innvandrerforeldre er slått sammen i landgruppene.
+endblock
+logit hjelp i.lgr alder kvinne if barn == 1, or
+
+textblock
+## 11. Logistisk regresjon: grunnstønad blant uføretrygdede 18–66 år (oddsratio)
+Referanse: uten innvandrerbakgrunn.
+endblock
+logit grunn i.lgr alder kvinne if ufore == 1 & alder >= 18 & alder <= 66, or
+
+citation

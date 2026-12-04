@@ -18,10 +18,10 @@ Bakgrunnsvariabler i alle analysene: `BEFOLKNING_LANDBAK3GEN`, `BEFOLKNING_INVKA
 | H1 | Uføretrygd og AAP etter landbakgrunn, botid og innvandringsgrunn | Helse | Høy | **Kjørt v1:** `analyser/eldre_innvandrere/skript/ufore_aap_landbakgrunn.txt` |
 | H2 | Sykefravær etter landbakgrunn og yrke | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/sykefravar_landbakgrunn.txt` |
 | H3 | Dødelighet etter landbakgrunn og botid («healthy immigrant») | Helse | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/dodelighet_landbakgrunn.txt` |
-| H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1 og v2, v3 klar:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
-| H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | Ikke startet |
+| H4 | Institusjonsomsorg (sykehjem) blant eldre etter landbakgrunn | Helsehjelp | Høy | **Kjørt v1–v3:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_sykehjem.txt` (hele landet) |
+| H5 | Grunn- og hjelpestønad: får grupper med høyt behov ytelsene? | Helsehjelp | Lav | **v1 klar:** `analyser/eldre_innvandrere/skript/grunn_hjelpestonad_landbakgrunn.txt` |
 | H6 | Eldre innvandrere i dag og om 10–20 år (antall, geografi) | Eldre innvandrere | Middels | **Kjørt v1:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_framover.txt` |
-| H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **v1 klar:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_levekar.txt` |
+| H7 | Levekår for eldre innvandrere: alene, flergenerasjon, lavinntekt, trangbodd | Eldre innvandrere | Høy | **Kjørt v1 og v2 (med formue):** `analyser/eldre_innvandrere/skript/eldre_innvandrere_levekar.txt` |
 | H8 | Innvandrere i helse- og omsorgsyrker | Eldre innvandrere | Middels | **Kjørt v1.1:** `analyser/eldre_innvandrere/skript/eldre_innvandrere_omsorgsyrker.txt` |
 
 Forslag: **H1**, **H4** og **H7/H8** dekker til sammen alle tre spørsmålene i temaet.
@@ -190,6 +190,11 @@ Resultat: `analyser/eldre_innvandrere/resultat/res_eldre_innvandrere_sykehjem_v2
 
 - `HJELPSTFDT_MOTTAK` / `GRUNNSTFDT_MOTTAK` etter landbakgrunn, sammenholdt med behov fra H1.
   Et gap kan tyde på at rettighetene er lite kjent.
+- **v1 (2026-12-04):** `analyser/eldre_innvandrere/skript/grunn_hjelpestonad_landbakgrunn.txt`. Bosatte
+  1.1.2025, alle aldre. Mottak 1.12.2024 (`GRUNNSTFDT_MOTTAK`, `HJELPSTFDT_MOTTAK`), kontrollert mot utbetalt
+  beløp 2024 (`INNTEKT_GRUNN_HJELP`). Behov holdes omtrent likt ved å se på barn 0–17 år (hjelpestønad)
+  og uføretrygdede 18–66 år (grunnstønad). Barn med innvandrerforeldre er gruppert etter foreldrenes
+  landbakgrunn.
 
 ## H6. Eldre innvandrere framover
 

@@ -95,6 +95,8 @@ Når du bruker eksemplene, legg merke til dette:
   botid og innvandringsgrunn, og en kohort sysselsatte 2015 fulgt til 2024 etter yrke. Analyse H1.
 - `analyser/eldre_innvandrere/skript/dodelighet_landbakgrunn.txt`: dødelighet 2016–2025 for bosatte 50+
   etter landbakgrunn og botid (Cox, sensurert ved utvandring). Analyse H3.
+- `analyser/eldre_innvandrere/skript/grunn_hjelpestonad_landbakgrunn.txt`: grunn- og hjelpestønad 2024 etter
+  landbakgrunn, blant barn og uføretrygdede (behov holdt omtrent likt). Analyse H5.
 - `analyseideer.md`: generelle analyseideer (bl.a. basert på fødselsdatasettet), med status. Oppdater
   statusen når en analyse starter eller er ferdig.
 - `analyser/eldre_innvandrere/notater/analyseplan.md`: plan, status og resultater for analysene H1–H8 om
